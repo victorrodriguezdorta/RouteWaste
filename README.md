@@ -9,7 +9,7 @@
 Video DEMO: https://www.youtube.com/watch?v=jKH_b8NVqXg 
 
 ## The complete project documentation is available here:  (Spanish)
-📄 [Project Report (PDF)]((https://riull.ull.es/xmlui/handle/915/47918))
+📄 Project Report : https://riull.ull.es/xmlui/handle/915/47918 
 
 ### Tech Stack
 
