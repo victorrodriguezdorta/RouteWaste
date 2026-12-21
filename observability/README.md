@@ -16,7 +16,7 @@
 ![Loki](https://img.shields.io/badge/Loki-logs-F46800?style=for-the-badge&logo=grafana&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-⬅️ [Back to the main README](../README.md)
+⬅️ [Back to the main README](../README.md) · 📓 [Work log (Spanish)](../docs/DIARIO.md)
 
 </div>
 
@@ -38,11 +38,12 @@ This document explains the observability added to RouteWaste: **what** was built
 10. [Grafana Dashboard](#grafana-dashboard)
 11. [Design Decisions and Pitfalls](#design-decisions-and-pitfalls)
 12. [First Measurements](#first-measurements)
-13. [Back-end Outside Docker](#back-end-outside-docker)
-14. [Tests](#tests)
-15. [Files Added and Changed](#files-added-and-changed)
-16. [Extending It](#extending-it)
-17. [Troubleshooting](#troubleshooting)
+13. [Load Test (Baseline of the `docker-image` Runner)](#load-test-baseline-of-the-docker-image-runner)
+14. [Back-end Outside Docker](#back-end-outside-docker)
+15. [Tests](#tests)
+16. [Files Added and Changed](#files-added-and-changed)
+17. [Extending It](#extending-it)
+18. [Troubleshooting](#troubleshooting)
 
 ## Why Observability
 
@@ -168,7 +169,7 @@ Ways to enable it:
 |-----|----------------|
 | `npm run start:observability` or `npm start -- --observability` | Occasionally, when you want to measure. |
 | `OBSERVABILITY=true` in `.env` | If you want `npm start` to always include it. |
-| `OTEL_JAVA_AGENT_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar docker compose --profile full --profile observability up -d` | Plain Docker Compose without npm. Both parts are needed: with only the profile, Grafana starts but the back-end sends nothing. |
+| `OTEL_JAVA_AGENT_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar docker compose --profile full --profile observability up -d` | Plain Docker Compose without npm. Both parts are needed: with only the profile, Grafana starts but the back-end sends nothing. In **Git Bash** prefix it with `MSYS_NO_PATHCONV=1`, otherwise Git Bash rewrites `/otel/...` as `C:/Program Files/Git/otel/...` and the back-end does not start. |
 
 [`scripts/start.mjs`](../scripts/start.mjs) reads the flag (or `OBSERVABILITY` from `.env`), sets `OTEL_JAVA_AGENT_OPTIONS`, adds `--profile observability` to `docker compose up` and prints the Grafana URL (or `Observability: off`).
 
@@ -427,7 +428,7 @@ The dashboard is versioned in [`grafana/dashboards/routewaste-algorithm.json`](g
 | Low-cardinality labels | Problem size and plan id only as span attributes. | Avoids creating a new Prometheus series per plan. |
 | Telemetry never breaks a job | Exceptions are rethrown unchanged; malformed `executionMetrics` are ignored. | Observability must not change the behaviour of the application. |
 | Empty `JAVA_TOOL_OPTIONS` | When observability is off, the back-end log shows `Picked up JAVA_TOOL_OPTIONS:` with nothing after it. | It is only the JVM noticing that the variable exists. Nothing is loaded. |
-| Large DEBUG logs | With the `dev` profile the back-end logs the full algorithm response (~230 KB) at DEBUG. With observability on, it is also stored in Loki. | Pre-existing logging; consider lowering `es.ull.project` to `INFO` if Loki grows too much. |
+| Log volume sent to Loki | `back-end/src/main/resources/application-dev.yml` sets `es.ull.project` to `INFO` for the `dev` profile (active in Docker). | At `DEBUG` (the default in `application.yml`) the back-end logged the whole payload sent to the algorithm and its whole response, hundreds of KB per execution, all stored in Loki. At `INFO` the algorithm runner and the job only log their milestones (start/end, sizes, exit code): about 0.8 KB per execution. **Still pending:** the MongoDB reading/writing converters (`adapter/mongodb/reader` and `adapter/mongodb/writer`) log one `INFO` line per document, so a 300-container execution still sends about 3,800 lines (≈560 KB) to Loki, mostly `ContainerDailyStateWritingConverter` (2,749) and `ContainerReadingConverter` (900); see [After batching the persistence](#after-batching-the-persistence-2026-12-21). A back-end run locally without profile keeps `DEBUG`. |
 
 ## First Measurements
 
@@ -449,6 +450,148 @@ Conclusions from this first baseline:
 1. **The algorithm computes for a few tens of milliseconds, but the run takes more than one second**: almost all of `run-algorithm` is the cost of launching a container per execution. This is exactly what the planned RabbitMQ worker should remove, and now it can be measured before and after.
 2. **Persisting the result costs about as much as running the algorithm**: one trace showed about 380 `find` and 325 `update` MongoDB commands in `persist-result`, a sign of one query per document (N+1) that could be batched.
 3. The first execution after starting is much slower (image and JVM caches are cold), so comparisons should discard it or use percentiles.
+
+## Load Test (Baseline of the `docker-image` Runner)
+
+The measurements above come from a few manual executions. To have a **reproducible baseline** before adding RabbitMQ, [`loadtest/run.py`](../loadtest/run.py) launches many executions with different problem sizes and levels of concurrency, always in the same way, so the same script can be run again against the future runner and the results compared row by row.
+
+### What the script does
+
+```
+for concurrency in 1, 5, 10, 20:                  (low to high)
+    for size in 10, 100, 300 containers:
+        stop here if host RAM > limit
+        launch `concurrency` POST /api/v1/algorithms/execute at the same instant
+        poll the plan list until every plan leaves RUNNING (COMPLETED / FAILED)
+        record: time until all finished, failures, median and p95 per execution
+delete every test plan and synthetic container
+```
+
+| Step | How | Why |
+|------|-----|-----|
+| Test data | Uses the real containers of the database first. If there are fewer than the largest size, creates synthetic ones through `POST /containers/bulk`, spread around San Cristóbal de La Laguna and Santa Cruz de Tenerife, named `LOADTEST-xxxxx` (also in `gisReference`). All facilities and vehicles are selected (vehicles assigned round-robin), 7 days. | Same selection in every scenario, so only size and concurrency change. The marker makes the synthetic data impossible to confuse with real data. |
+| Simultaneous executions | A thread per execution, released together by a `threading.Barrier`. | "N simultaneous executions" really means N requests in the same instant. |
+| Execution time | From the moment the POST is sent until the plan is seen as `COMPLETED`/`FAILED`. | It is what a user waits, including the time a job is queued in the back-end. The server-side breakdown is in Grafana. |
+| Polling | One `GET /infrastructure-plans` (list, ~300 bytes per plan) every 0.5 s for all plans. | The plan detail weighs ~94 KB; polling it per plan would load the back-end and distort what is being measured. Resolution is therefore 0.5 s. |
+| RAM guard | A thread samples host RAM every second (`GlobalMemoryStatusEx` on Windows, `/proc/meminfo` on Linux). Above `--ram-limit` (85 % by default) no new scenario starts; executions in flight are waited for. The script refuses to start if RAM is already above the limit. | The test must not freeze the development machine. Starting at low concurrency means the cheap scenarios are always measured. |
+| `docker stats` | Snapshots of every container (back-end, MongoDB, otel-lgtm and the short-lived algorithm containers) written to `docker-stats.jsonl`, tagged with the running scenario. | To relate time and memory: how much the back-end grows, how many algorithm containers run at once. |
+| Cleanup | Every plan and synthetic container is written to `loadtest/results/.loadtest-state.json` as soon as it exists. At the end, on Ctrl+C or at the start of the next run, the script waits for test plans still `RUNNING` and deletes them and the `LOADTEST` containers. Real data is never touched (persisting a plan only writes plan collections). | An interrupted run never leaves test data behind. |
+
+Only the Python standard library is used (no `pip install`).
+
+### Usage
+
+With the stack running (ideally with observability, to get the per-phase breakdown):
+
+```bash
+npm run start:observability
+python loadtest/run.py                                   # 10,100,300 containers x 1,5,10,20
+python loadtest/run.py --sizes 10,100 --concurrency 1,5  # smaller run
+python loadtest/run.py --ram-limit 92                    # different RAM limit
+python loadtest/run.py --cleanup-only                    # delete leftovers of an interrupted run
+```
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `--sizes` | `10,100,300` | Containers per plan. |
+| `--concurrency` | `1,5,10,20` | Simultaneous executions (always run in ascending order). |
+| `--ram-limit` | `85` | Host RAM percentage at which the test stops. |
+| `--days` / `--pickup-minutes` | `7` / `10` | Request parameters. |
+| `--poll-interval` | `0.5` | Seconds between status checks. |
+| `--timeout` | `900` | Maximum seconds per scenario. |
+| `--cooldown` | `5` | Pause between scenarios. |
+| `--base-url` | `http://localhost:8080/api/v1` | Back-end to test. |
+| `--keep` / `--cleanup-only` | | Keep the test data / only delete leftovers. |
+
+Output, in `loadtest/results/<date-time>/` (ignored by Git): `summary.md` (the table), `results.json` (all values, including min/max and error messages), `docker-stats.jsonl` and `ram.csv`. The exit code is `1` when the test stopped early.
+
+### Baseline results (2026-12-21)
+
+Docker stack with observability enabled, `docker-image` runner, 3 facilities, 11 vehicles, 7 days. The machine (16 GB) was already at 87–88 % RAM before starting, so the test was run with `--ram-limit 92`; it stopped by itself after the scenario 300 × 5, when RAM reached 92.2 %. **No execution failed.**
+
+Client view (`loadtest/run.py`):
+
+| Containers | Concurrency | Time until all finished | Failures | Median | p95 |
+|-----------:|------------:|------------------------:|---------:|-------:|----:|
+| 10 | 1 | 1.56 s | 0/1 | 1.56 s | 1.56 s |
+| 100 | 1 | 2.67 s | 0/1 | 2.67 s | 2.67 s |
+| 300 | 1 | 4.80 s | 0/1 | 4.80 s | 4.80 s |
+| 10 | 5 | 2.15 s | 0/5 | 1.61 s | 2.15 s |
+| 100 | 5 | 3.72 s | 0/5 | 3.72 s | 3.72 s |
+| 300 | 5 | 5.35 s | 0/5 | 5.35 s | 5.35 s |
+| 10 / 100 / 300 | 10 and 20 | not run (RAM limit) | | | |
+
+Server view (mean per execution, from the traces in Tempo):
+
+| Containers | Concurrency | `algorithm.execution` | `resolve-entities` | `run-algorithm` | `persist-result` | `algorithm-solve` | MongoDB commands |
+|-----------:|------------:|------:|------:|------:|------:|------:|------:|
+| 10 | 1 | 1.05–1.54 s | 0.02–0.04 s | 0.56–0.76 s | 0.46–0.73 s | 24–26 ms | 529 |
+| 100 | 1 | 2.56 s | 0.08 s | 0.62 s | 1.84 s | 29 ms | 3,027 |
+| 300 | 1 | 4.21 s | 0.13 s | 0.69 s | 3.36 s | 49 ms | 6,589 |
+| 10 | 5 | 1.52 s | 0.02 s | 1.08 s | 0.42 s | 41–92 ms | 529 |
+| 100 | 5 | 3.22 s | 0.07 s | 1.18 s | 1.94 s | 69–96 ms | 3,027 |
+| 300 | 5 | 4.86 s | 0.16 s | 1.54 s | 3.12 s | 102–130 ms | 6,589 |
+
+Peak memory during the test: back-end 812 MiB (335 MiB idle), MongoDB 267 MiB, otel-lgtm 911 MiB; up to 5 algorithm containers at the same time.
+
+How to read it:
+
+1. **The algorithm is not the bottleneck.** `algorithm-solve` takes 25–130 ms even for 300 containers × 7 days. `run-algorithm` stays around 0.6–0.7 s with one execution whatever the size: that is the cost of launching a container and a JVM. With 5 executions at once it grows to 1.1–1.5 s, because the containers compete for CPU while starting. This is the part a RabbitMQ worker should reduce.
+2. **Persistence grows with the size of the plan** and dominates large problems: 0.46 s → 1.84 s → 3.36 s, with 529 → 3,027 → 6,589 MongoDB commands per execution (about one command per stored document: daily plans, stops, container states). For 300 containers it is 70–80 % of the total time. Batching those reads and writes brought more than any change of runner would: see [After batching the persistence](#after-batching-the-persistence-2026-12-21).
+3. **Concurrency up to 5 scales well**: 5 simultaneous executions of 300 containers finish in 5.35 s, compared with 4.80 s for one; the five run truly in parallel.
+4. **Not measured yet: 10 and 20 simultaneous executions.** They need more free RAM (close other applications, or run without observability). Note that `@Async` uses Spring Boot's default executor (8 threads, unbounded queue): above 8 simultaneous executions, the extra ones wait in the queue, so their time includes waiting. That limit applies to any runner and should be kept in mind when comparing with RabbitMQ.
+5. **Why median = p95 in some rows**: inside a scenario the executions finish within about 0.15 s of each other (Tempo shows 4.79–4.94 s for the five 300-container runs), less than the 0.5 s polling interval, so the client sees them finish in the same poll. The client also adds up to 0.5 s compared with the server times for the same reason.
+
+### After batching the persistence (2026-12-21)
+
+The baseline traces showed where the 6,589 MongoDB commands of a 300-container execution came from: 5,960 of them were in `persist-result`, one per referenced entity or stored document.
+
+| Origin in `PersistAlgorithmExecutionResultService` | Command | Before | After |
+|---|---|---:|---:|
+| Each container of each cluster (`resolveContainers`) | `find` `containers` | 300 | |
+| Each entry of `containerStateMonitoring` (container × day) | `find` `containers` | 2,749 | |
+| All referenced containers (clusters, stops, states), one `$in` | `find` + `getMore` `containers` | | 2 |
+| Each daily plan's vehicle (`resolveVehicle`) / each cluster's facility | `find` `vehicles` / `facilities` | 77 / 3 | 1 / 1 |
+| Each container daily state (`save`) | `update` `containerDailyStates` | 2,749 | 1 |
+| Each daily plan / service assignment (`save`) | `update` `daily_plans` / `serviceassignments` | 77 / 3 | 1 / 1 |
+| Pending plan read and final plan save | `find` / `update` `infrastructureplans` | 1 / 1 | 1 / 1 |
+| **Total in `persist-result`** | | **5,960** | **9** |
+
+What changed (hexagonal, no behaviour change):
+
+- **Ports**: `ContainerRepository`, `FacilityRepository` and `VehicleRepository` gained `findAllById(Collection<UUID>)`; `ContainerDailyStateRepository`, `DailyPlanRepository` and `ServiceAssignmentRepository` gained `saveAll(Collection<T>)`. Both are `default` methods that call `findById` / `save` once per element, so the in-memory adapters and test doubles keep working unchanged.
+- **MongoDB adapters** override them through `adapter/mongodb/support/MongoBatchOperations`: one `find` with `_id: {$in: [...]}` for reads, and one ordered `bulkWrite` of `replaceOne(..., upsert)` for writes. That is exactly what `MongoTemplate.save` sends per entity (same filter, same document produced by the custom writing converters, same insert-or-replace semantics, same stop-at-first-error order), only in one command.
+- **Service**: `persistFromNode` first collects every facility, vehicle and container id referenced in the algorithm response and loads them with one call per type; the parsing pass then reads from those maps. Validation, exceptions (missing facility or vehicle → `NoSuchElementException`) and skipped references (missing container → left out, as before) are unchanged. Children are written with one `saveAll` per collection, in the same order as before (states, assignments, daily plans, plan).
+
+Checks: 606 back-end tests pass (10 new: call-counting tests of the service, tests of the port defaults, and `MongoBatchOperationsIntegrationTests`, which checks against a real MongoDB that `saveAll` stores byte-for-byte the same documents as `save` and upserts instead of duplicating; it is skipped when no MongoDB is reachable). The plan stored for the same request (10 and 300 containers) was compared before and after the change through `GET /infrastructure-plans/{id}`, normalising generated ids and timestamps: **identical**.
+
+Client view, same machine and script (`--concurrency 1,5`; RAM was already at 87 %, so it ran with `--ram-limit 95`; all 6 scenarios ran, 0 failures):
+
+| Containers | Concurrency | Before | After | Change |
+|-----------:|------------:|-------:|------:|-------:|
+| 10 | 1 | 1.56 s | 1.08 s | −31 % |
+| 100 | 1 | 2.67 s | 1.14 s | −57 % |
+| 300 | 1 | 4.80 s | 1.75 s | −64 % |
+| 10 | 5 | 2.15 s | 1.63 s | −24 % |
+| 100 | 5 | 3.72 s | 2.71 s (median 2.20 s) | −27 % |
+| 300 | 5 | 5.35 s | 2.95 s | −45 % |
+
+Server view (mean per execution, Tempo):
+
+| Containers | Concurrency | `algorithm.execution` | `resolve-entities` | `run-algorithm` | `persist-result` (before → after) | MongoDB commands, total (before → after) |
+|-----------:|------------:|------:|------:|------:|------:|------:|
+| 10 | 1 | 0.74 s | 0.02 s | 0.66 s | 0.46–0.73 s → **0.05 s** | 529 → 57 |
+| 100 | 1 | 0.92 s | 0.10 s | 0.64 s | 1.84 s → **0.14 s** | 3,027 → 237 |
+| 300 | 1 | 1.14 s | 0.15 s | 0.68 s | 3.36 s → **0.26 s** | 6,589 → 638 |
+| 10 | 5 | 1.24 s | 0.02 s | 1.14 s | 0.42 s → **0.07 s** | 529 → 57 |
+| 100 | 5 | 1.93 s | 0.10 s | 1.55 s | 1.94 s → **0.25 s** | 3,027 → 237 |
+| 300 | 5 | 2.57 s | 0.21 s | 1.81 s | 3.12 s → **0.48 s** | 6,589 → 638 |
+
+How to read it:
+
+1. `persist-result` drops by 83–93 % and stops being the bottleneck. **`run-algorithm` (launching a container and a JVM) is now the largest phase in every scenario**: 0.65 s alone, 1.1–1.8 s with 5 at once. That makes the comparison with a RabbitMQ worker cleaner.
+2. The remaining 629 MongoDB commands of a 300-container execution are the same N+1 pattern outside `persist-result`: 314 in `resolve-entities` (`RunAlgorithmExecutionJobService`) and 315 while validating the HTTP request, before the job starts (one `find` per selected container, facility and vehicle). They can use the same `findAllById`.
+3. Part of the remaining persistence time is logging: the MongoDB converters log one `INFO` line per document (2,749 for the daily states of a 300-container execution, plus 900 container reads), ≈560 KB sent to Loki per execution. Lowering those lines to `DEBUG` is the next cheap improvement.
 
 ## Back-end Outside Docker
 
@@ -503,11 +646,15 @@ Besides the unit tests, the whole flow was checked against the real stack: execu
 | [`scripts/start.mjs`](../scripts/start.mjs) | `--observability` flag / `OBSERVABILITY=true`. |
 | [`package.json`](../package.json) | `start:observability`, `observability:up`, `observability:down`; `stop`, `logs`, `status` include the observability profile. |
 | [`.env.example`](../.env.example) | `OBSERVABILITY`, `GRAFANA_PORT`, `OTLP_*_PORT`, `OTEL_LGTM_VERSION`. |
-| [`.gitignore`](../.gitignore) | `back-end/.otel/`. |
+| [`.gitignore`](../.gitignore) | `back-end/.otel/`, `loadtest/results/`. |
+| [`loadtest/run.py`](../loadtest/run.py) | Load test of the algorithm execution endpoint (baseline for comparing runners). Results in `loadtest/results/` (ignored by Git). |
+| [`back-end/src/main/resources/application-dev.yml`](../back-end/src/main/resources/application-dev.yml) | `es.ull.project` at `INFO` in the `dev` profile (Docker), so algorithm payloads are not sent to Loki. |
 
 ## Extending It
 
 **Add a runner (e.g. RabbitMQ).** Implement `AlgorithmRunner` and override `getRunnerName()` (for example `"rabbitmq"`). Nothing else is needed: every metric, span and dashboard panel will show it as a new runner. The Java agent instruments the RabbitMQ client automatically, so the publish/consume spans will appear inside `algorithm.run-algorithm`. If the worker keeps returning `executionMetrics`, the launch overhead can be compared directly (`jvmStartupMillis` will be close to 0 for a warm worker; it can be omitted).
+
+**Compare a new runner with the baseline.** Start the stack with the new runner and run `python loadtest/run.py` with the same options. The client table can be compared row by row with the one above, and the dashboard's *Runner* variable shows both runners side by side.
 
 **Add a back-end phase.** Add a constant to `AlgorithmExecutionPhase` with a `null` reported key and wrap the code with `observation.observePhase(NEW_PHASE, () -> ...)`. It appears automatically in the per-phase panels.
 
@@ -521,10 +668,13 @@ Besides the unit tests, the whole flow was checked against the real stack: execu
 
 | Symptom | Cause / fix |
 |---------|-------------|
+| Back-end keeps restarting with `Unrecognized option: Files/Git/otel/...` | The variable was set from Git Bash, which converted the path. Use `npm run start:observability`, or prefix the command with `MSYS_NO_PATHCONV=1`. |
 | Grafana is not reachable on `:3000` | Observability is off. Start with `npm run start:observability`, or check `npm run status`. |
 | Grafana works but the dashboard is empty | The back-end was started without the agent (only the profile was enabled). Check `docker logs back-end` for a line `otel.javaagent … version: 2.34.0`. Then run the algorithm at least once and wait about 10 s. |
 | *Runner* variable is empty | No algorithm execution has been recorded yet in the selected time range. |
 | "Ejecuciones" lower than expected | Check that the time range covers the executions. `increase()` estimates over the range; very short ranges can round down. |
 | The RouteWaste dashboard is missing | Check that the two `./observability/grafana/...` mounts exist (paths are relative to the repository root) and look at `docker logs otel-lgtm`. |
 | Port `3000`, `4317` or `4318` already in use | Change `GRAFANA_PORT`, `OTLP_GRPC_PORT` or `OTLP_HTTP_PORT` in `.env`. |
+| `loadtest/run.py` says "Host RAM already at …" | The machine is above `--ram-limit` before starting. Close applications or pass a higher `--ram-limit`. |
+| Synthetic `LOADTEST-…` containers or test plans left in the database | A run was killed before cleaning up. Run `python loadtest/run.py --cleanup-only`. |
 | Disk usage grows | Data is kept in the `sensor-app_otel_lgtm_volume` volume. Delete only that volume with `npm run observability:down` followed by `docker volume rm sensor-app_otel_lgtm_volume` (this also deletes Grafana changes not exported). Avoid `docker compose down -v`: it can also delete the MongoDB volume. |

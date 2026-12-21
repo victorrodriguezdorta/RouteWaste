@@ -45,11 +45,17 @@ import es.ull.project.domain.valueobject.name.Name;
 import es.ull.project.domain.valueobject.time.ExecutedAt;
 import es.ull.project.domain.valueobject.time.PlanDay;
 import java.lang.reflect.Field;
+import java.util.Collection;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class PersistAlgorithmExecutionResultTests {
@@ -221,6 +227,145 @@ class PersistAlgorithmExecutionResultTests {
         assertEquals(InfrastructurePlanValidityState.VALID, failed.getValidityState());
         assertFalse(failed.isExecutionRunning());
         assertEquals(FAILURE_REASON_VALUE, failed.getFailureReason().orElseThrow());
+    }
+
+    /**
+     * Verifies that referenced facilities, vehicles and containers are read with one batched
+     * call per type (never one lookup per reference) and that every child collection is
+     * written with a single batched call.
+     *
+     * @throws Exception when reflection-based fixture setup fails.
+     */
+    @Test
+    void completeReadsReferencesInBatchesAndWritesChildrenInBatches() throws Exception {
+        InMemoryInfrastructurePlanRepository infrastructurePlanRepository = new InMemoryInfrastructurePlanRepository();
+        CountingServiceAssignmentRepository serviceAssignmentRepository = new CountingServiceAssignmentRepository();
+        CountingDailyPlanRepository dailyPlanRepository = new CountingDailyPlanRepository();
+        CountingContainerDailyStateRepository containerDailyStateRepository = new CountingContainerDailyStateRepository();
+        CountingFacilityRepository facilityRepository = new CountingFacilityRepository();
+        CountingContainerRepository containerRepository = new CountingContainerRepository();
+        CountingVehicleRepository vehicleRepository = new CountingVehicleRepository();
+        seedInfrastructureEntities(facilityRepository, containerRepository, vehicleRepository);
+        PersistAlgorithmExecutionResultService persistService = createPersistService(
+                infrastructurePlanRepository,
+                serviceAssignmentRepository,
+                dailyPlanRepository,
+                containerDailyStateRepository,
+                facilityRepository,
+                containerRepository,
+                vehicleRepository);
+        InfrastructurePlan pending = new CreatePendingInfrastructurePlanService(infrastructurePlanRepository)
+                .createPending(
+                        new NumberOfDays(7),
+                        new AveragePickupTimeMinutes(15),
+                        CollectionStartTime.fromString(COLLECTION_START_TIME_VALUE),
+                        new AverageTransferTimeMinutes(10),
+                        GreedyWeights.defaultWeights(),
+                        new MaximumBudget(1_000_000.0),
+                        new AlgorithmJsonPayload(REQUEST_SNAPSHOT));
+        InfrastructurePlan completed = persistService.complete(
+                pending.getId(),
+                new AlgorithmJsonPayload(sampleAlgorithmJson()),
+                new NumberOfDays(7),
+                new AveragePickupTimeMinutes(15),
+                null,
+                new AlgorithmJsonPayload(REQUEST_SNAPSHOT));
+        assertEquals(InfrastructurePlanExecutionState.COMPLETED, completed.getExecutionState());
+        assertEquals(0, containerRepository.singleCalls);
+        assertEquals(1, containerRepository.batchCalls);
+        assertEquals(0, facilityRepository.singleCalls);
+        assertEquals(1, facilityRepository.batchCalls);
+        assertEquals(0, vehicleRepository.singleCalls);
+        assertEquals(1, vehicleRepository.batchCalls);
+        assertEquals(0, containerDailyStateRepository.singleCalls);
+        assertEquals(1, containerDailyStateRepository.batchCalls);
+        assertEquals(0, serviceAssignmentRepository.singleCalls);
+        assertEquals(1, serviceAssignmentRepository.batchCalls);
+        assertEquals(0, dailyPlanRepository.singleCalls);
+        assertEquals(1, dailyPlanRepository.batchCalls);
+        assertEquals(2, containerDailyStateRepository.findAll().size());
+        assertEquals(1, serviceAssignmentRepository.findAll().size());
+        assertEquals(2, dailyPlanRepository.findAll().size());
+    }
+
+    /**
+     * Verifies that references to containers that no longer exist are still skipped:
+     * they are left out of the assignment, the stops and the daily states.
+     *
+     * @throws Exception when reflection-based fixture setup fails.
+     */
+    @Test
+    void persistSkipsReferencesToMissingContainers() throws Exception {
+        InMemoryInfrastructurePlanRepository infrastructurePlanRepository = new InMemoryInfrastructurePlanRepository();
+        InMemoryServiceAssignmentRepository serviceAssignmentRepository = new InMemoryServiceAssignmentRepository();
+        TestInMemoryDailyPlanRepository dailyPlanRepository = new TestInMemoryDailyPlanRepository();
+        InMemoryContainerDailyStateRepository containerDailyStateRepository = new InMemoryContainerDailyStateRepository();
+        InMemoryFacilityRepository facilityRepository = new InMemoryFacilityRepository();
+        InMemoryContainerRepository containerRepository = new InMemoryContainerRepository();
+        InMemoryVehicleRepository vehicleRepository = new InMemoryVehicleRepository();
+        seedInfrastructureEntities(facilityRepository, containerRepository, vehicleRepository);
+        containerRepository.delete(containerRepository.findById(CONTAINER_TWO_ID).orElseThrow());
+        InfrastructurePlan plan = createPersistService(
+                infrastructurePlanRepository,
+                serviceAssignmentRepository,
+                dailyPlanRepository,
+                containerDailyStateRepository,
+                facilityRepository,
+                containerRepository,
+                vehicleRepository).persist(
+                        new AlgorithmJsonPayload(sampleAlgorithmJson()),
+                        new NumberOfDays(7),
+                        new AveragePickupTimeMinutes(15),
+                        null,
+                        null);
+        ServiceAssignment assignment = serviceAssignmentRepository.findAll().iterator().next();
+        assertEquals(List.of(CONTAINER_ONE_ID),
+                assignment.getAssignedContainers().stream().map(Container::getId).toList());
+        for (DailyPlan dailyPlan : dailyPlanRepository.findAll()) {
+            assertEquals(2, dailyPlan.getStops().size());
+            assertEquals(CONTAINER_ONE_ID, dailyPlan.getStops().get(0).getContainer().getId());
+            assertEquals(StopType.FACILITY, dailyPlan.getStops().get(1).getType());
+        }
+        assertEquals(1, plan.getContainerDailyStates().size());
+        assertEquals(CONTAINER_ONE_ID, plan.getContainerDailyStates().get(0).getContainer().getId());
+        assertEquals(1, containerDailyStateRepository.findAll().size());
+    }
+
+    /**
+     * Verifies that a daily plan whose vehicle does not exist still fails with
+     * {@link NoSuchElementException} and that nothing is persisted.
+     *
+     * @throws Exception when reflection-based fixture setup fails.
+     */
+    @Test
+    void persistFailsWhenReferencedVehicleIsMissingAndSavesNothing() throws Exception {
+        InMemoryInfrastructurePlanRepository infrastructurePlanRepository = new InMemoryInfrastructurePlanRepository();
+        InMemoryServiceAssignmentRepository serviceAssignmentRepository = new InMemoryServiceAssignmentRepository();
+        TestInMemoryDailyPlanRepository dailyPlanRepository = new TestInMemoryDailyPlanRepository();
+        InMemoryContainerDailyStateRepository containerDailyStateRepository = new InMemoryContainerDailyStateRepository();
+        InMemoryFacilityRepository facilityRepository = new InMemoryFacilityRepository();
+        InMemoryContainerRepository containerRepository = new InMemoryContainerRepository();
+        InMemoryVehicleRepository vehicleRepository = new InMemoryVehicleRepository();
+        seedInfrastructureEntities(facilityRepository, containerRepository, vehicleRepository);
+        vehicleRepository.delete(vehicleRepository.findById(VEHICLE_TWO_ID).orElseThrow());
+        PersistAlgorithmExecutionResultService persistService = createPersistService(
+                infrastructurePlanRepository,
+                serviceAssignmentRepository,
+                dailyPlanRepository,
+                containerDailyStateRepository,
+                facilityRepository,
+                containerRepository,
+                vehicleRepository);
+        AlgorithmJsonPayload response = new AlgorithmJsonPayload(sampleAlgorithmJson());
+        NumberOfDays numberOfDays = new NumberOfDays(7);
+        AveragePickupTimeMinutes pickupTime = new AveragePickupTimeMinutes(15);
+        NoSuchElementException error = assertThrows(NoSuchElementException.class,
+                () -> persistService.persist(response, numberOfDays, pickupTime, null, null));
+        assertTrue(error.getMessage().contains(VEHICLE_TWO_ID_VALUE));
+        assertTrue(infrastructurePlanRepository.fetchAll().isEmpty());
+        assertTrue(serviceAssignmentRepository.findAll().isEmpty());
+        assertTrue(dailyPlanRepository.findAll().isEmpty());
+        assertTrue(containerDailyStateRepository.findAll().isEmpty());
     }
 
     /**
@@ -489,5 +634,179 @@ class PersistAlgorithmExecutionResultTests {
                   ]
                 }
                 """;
+    }
+
+    /**
+     * Container repository that counts single lookups made by callers and batched lookups.
+     */
+    private static final class CountingContainerRepository extends InMemoryContainerRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public Optional<Container> findById(UUID id) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.findById(id);
+        }
+
+        @Override
+        public List<Container> findAllById(Collection<UUID> ids) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.findAllById(ids);
+            } finally {
+                this.batching = false;
+            }
+        }
+    }
+
+    /**
+     * Facility repository that counts single lookups made by callers and batched lookups.
+     */
+    private static final class CountingFacilityRepository extends InMemoryFacilityRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public Optional<Facility> findById(UUID id) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.findById(id);
+        }
+
+        @Override
+        public List<Facility> findAllById(Collection<UUID> ids) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.findAllById(ids);
+            } finally {
+                this.batching = false;
+            }
+        }
+    }
+
+    /**
+     * Vehicle repository that counts single lookups made by callers and batched lookups.
+     */
+    private static final class CountingVehicleRepository extends InMemoryVehicleRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public Optional<Vehicle> findById(UUID id) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.findById(id);
+        }
+
+        @Override
+        public List<Vehicle> findAllById(Collection<UUID> ids) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.findAllById(ids);
+            } finally {
+                this.batching = false;
+            }
+        }
+    }
+
+    /**
+     * Container daily state repository that counts single saves made by callers and batched saves.
+     */
+    private static final class CountingContainerDailyStateRepository extends InMemoryContainerDailyStateRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public ContainerDailyState save(ContainerDailyState entity) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.save(entity);
+        }
+
+        @Override
+        public List<ContainerDailyState> saveAll(Collection<ContainerDailyState> entities) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.saveAll(entities);
+            } finally {
+                this.batching = false;
+            }
+        }
+    }
+
+    /**
+     * Service assignment repository that counts single saves made by callers and batched saves.
+     */
+    private static final class CountingServiceAssignmentRepository extends InMemoryServiceAssignmentRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public ServiceAssignment save(ServiceAssignment entity) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.save(entity);
+        }
+
+        @Override
+        public List<ServiceAssignment> saveAll(Collection<ServiceAssignment> entities) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.saveAll(entities);
+            } finally {
+                this.batching = false;
+            }
+        }
+    }
+
+    /**
+     * Daily plan repository that counts single saves made by callers and batched saves.
+     */
+    private static final class CountingDailyPlanRepository extends TestInMemoryDailyPlanRepository {
+
+        private int singleCalls;
+        private int batchCalls;
+        private boolean batching;
+
+        @Override
+        public DailyPlan save(DailyPlan entity) {
+            if (!this.batching) {
+                this.singleCalls++;
+            }
+            return super.save(entity);
+        }
+
+        @Override
+        public List<DailyPlan> saveAll(Collection<DailyPlan> entities) {
+            this.batchCalls++;
+            this.batching = true;
+            try {
+                return super.saveAll(entities);
+            } finally {
+                this.batching = false;
+            }
+        }
     }
 }

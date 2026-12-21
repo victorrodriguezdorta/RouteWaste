@@ -1,9 +1,11 @@
 package es.ull.project.adapter.mongodb.repository;
 
 import es.ull.project.adapter.mongodb.MongoFields;
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.application.repository.ServiceAssignmentRepository;
 import es.ull.project.domain.entity.ServiceAssignment;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,5 +107,18 @@ public class ServiceAssignmentMongoRepository implements ServiceAssignmentReposi
         }
         Query query = new Query(Criteria.where(MongoFields.INFRASTRUCTURE_PLAN_ID).is(infrastructurePlanId));
         return this.mongoTemplate.find(query, ServiceAssignment.class, COLLECTION_NAME);
+    }
+
+    /**
+     * Persists every service assignment with a single ordered bulk write of upserts, equivalent
+     * to calling {@link #save(ServiceAssignment)} once per entity.
+     *
+     * @param entities service assignments to persist (null entries are ignored)
+     * @return the persisted service assignments, in the given order
+     */
+    @Override
+    public List<ServiceAssignment> saveAll(Collection<ServiceAssignment> entities) {
+        return MongoBatchOperations.upsertAll(
+                this.mongoTemplate, ServiceAssignment.class, COLLECTION_NAME, entities, ServiceAssignment::getId);
     }
 }

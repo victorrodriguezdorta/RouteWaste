@@ -34,7 +34,7 @@ Ambos lados siguen la misma separación (Sheriff la valida como `JAVA_HEXAGONAL`
 - Repositorios: Mongo por defecto (`MongoConfiguration`, con converters manuales `adapter/mongodb/reader|writer` y `mapper/`, **no** Spring Data con anotaciones en entidades); perfil `memory` usa `adapter/memory/InMemory*`.
 - Capa REST (`adapter/rest/`): rutas centralizadas en `ApiRoutes` (`/api/v1/...`). Request bodies con deserializers Jackson propios (`json/`), respuestas mediante `mapper/` + `serialization/`. Errores en `GlobalExceptionHandler`.
 - Endpoints: CRUD + `/bulk` + `/bulk/import` (multipart) para `containers`, `facilities`, `vehicles`; `infrastructure-plans` (GET lista/detalle, DELETE, `GET /execution-events` SSE); `POST /algorithms/execute`; `GET /application-overview`.
-- Perfiles Spring: default (Mongo `localhost:27017/db-application`), `docker` (ejecuta imagen pre-construida del algoritmo), `api-test` (puerto 8081, BD `db-application-api-test`), `memory`, `sample-data` (`SampleDataSeeder`).
+- Perfiles Spring: default (Mongo `localhost:27017/db-application`, logs `es.ull.project` en DEBUG), `dev` (activo en Docker junto a `docker`; `es.ull.project` en INFO para no volcar los payloads del algoritmo a los logs/Loki), `docker` (ejecuta imagen pre-construida del algoritmo), `api-test` (puerto 8081, BD `db-application-api-test`), `memory`, `sample-data` (`SampleDataSeeder`).
 
 ### Flujo de ejecución del algoritmo (asíncrono)
 
@@ -88,6 +88,7 @@ npm run observability:up     # solo Grafana/otel-lgtm (http://localhost:3000)
 npm run test:api:full        # jar + stack api-test + Newman + down
 npm run test:e2e:full        # jar + stack api-test + Playwright + down
 npm run postman:generate     # regenera rest-api_tests.json / rest-api_environment.json
+python loadtest/run.py       # prueba de carga de /algorithms/execute (tamaños x concurrencia, guarda RAM al 85 %, limpia sus datos LOADTEST-*)
 ./sheriff.sh                 # análisis estático (imagen kaizten/sheriff), salida en sheriff_*.json
 ```
 
@@ -128,6 +129,7 @@ El historial de commits muestra muchos "sheriff errors fix": mantener `sheriff_e
 ## Notas
 
 - Observabilidad documentada en `observability/README.md`: cualquier cambio relacionado (métricas, fases, dashboard, runners) debe reflejarse ahí.
+- **Diario de trabajo** en `docs/DIARIO.md` (español): al terminar cada tarea, añadir una entrada al final (fecha, petición, qué se hizo, por qué, resultados con números, verificación, pendientes), actualizar el índice y la tabla "Pendientes abiertos". Si se hace commit, anotar su hash en la entrada.
 - Documentación adicional: `back-end/CONTAINER_API_EXAMPLES.md`, `back-end/PRUEBAS-MONGODB.md`, `front-end/FRONTEND_FILTER_GUIDE.md` (puede estar desactualizada).
 - Swagger UI: `http://localhost:8080/swagger-ui.html`.
 - Entorno del autor: Windows; los scripts `.sh` requieren Git Bash/WSL.

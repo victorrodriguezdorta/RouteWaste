@@ -1,11 +1,13 @@
 package es.ull.project.adapter.mongodb.repository;
 
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.adapter.mongodb.support.MongoEnumTypeCounts;
 import es.ull.project.application.repository.VehicleRepository;
 import es.ull.project.application.repository.query.VehicleSearchCriteria;
 import es.ull.project.domain.entity.Vehicle;
 import es.ull.project.domain.enumerate.VehicleType;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -201,5 +203,17 @@ public class VehicleMongoRepository implements VehicleRepository {
                 COLLECTION_NAME,
                 FIELD_VEHICLE_TYPE,
                 VehicleType.class);
+    }
+
+    /**
+     * Finds every vehicle whose identifier is in the given collection with a single
+     * {@code $in} query instead of one query per identifier.
+     *
+     * @param ids vehicle identifiers (null identifiers are ignored)
+     * @return the vehicles found, in no particular order
+     */
+    @Override
+    public List<Vehicle> findAllById(Collection<UUID> ids) {
+        return MongoBatchOperations.findAllById(this.mongoTemplate, Vehicle.class, COLLECTION_NAME, ids);
     }
 }

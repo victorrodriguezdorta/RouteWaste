@@ -1,7 +1,9 @@
 package es.ull.project.adapter.mongodb.repository;
 
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.application.repository.DailyPlanRepository;
 import es.ull.project.domain.entity.DailyPlan;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,5 +88,18 @@ public class DailyPlanMongoRepository implements DailyPlanRepository {
         }
         Query query = new Query(Criteria.where(FIELD_INFRASTRUCTURE_PLAN_ID).is(infrastructurePlanId));
         return this.mongoTemplate.find(query, DailyPlan.class, COLLECTION_NAME);
+    }
+
+    /**
+     * Persists every daily plan with a single ordered bulk write of upserts, equivalent
+     * to calling {@link #save(DailyPlan)} once per entity.
+     *
+     * @param entities daily plans to persist (null entries are ignored)
+     * @return the persisted daily plans, in the given order
+     */
+    @Override
+    public List<DailyPlan> saveAll(Collection<DailyPlan> entities) {
+        return MongoBatchOperations.upsertAll(
+                this.mongoTemplate, DailyPlan.class, COLLECTION_NAME, entities, DailyPlan::getId);
     }
 }

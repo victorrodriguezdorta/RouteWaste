@@ -1,8 +1,10 @@
 package es.ull.project.adapter.mongodb.repository;
 
 import es.ull.project.adapter.mongodb.MongoFields;
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.application.repository.ContainerDailyStateRepository;
 import es.ull.project.domain.entity.ContainerDailyState;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,5 +90,18 @@ public class ContainerDailyStateMongoRepository implements ContainerDailyStateRe
             return;
         }
         this.mongoTemplate.remove(entity, COLLECTION_NAME);
+    }
+
+    /**
+     * Persists every container daily state with a single ordered bulk write of upserts, equivalent
+     * to calling {@link #save(ContainerDailyState)} once per entity.
+     *
+     * @param entities container daily states to persist (null entries are ignored)
+     * @return the persisted container daily states, in the given order
+     */
+    @Override
+    public List<ContainerDailyState> saveAll(Collection<ContainerDailyState> entities) {
+        return MongoBatchOperations.upsertAll(
+                this.mongoTemplate, ContainerDailyState.class, COLLECTION_NAME, entities, ContainerDailyState::getId);
     }
 }

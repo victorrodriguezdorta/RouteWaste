@@ -40,11 +40,14 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -102,6 +105,8 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	private static final String ERR_VEHICLE_INVALID_FORMAT = "Vehicle must be either a UUID string or an object with 'id' field";
 	private static final String ERR_PLAN_NOT_FOUND = "Infrastructure plan not found: ";
 	private static final String ERR_PLAN_NOT_RUNNING = "Infrastructure plan is not in RUNNING state: ";
+	private static final String ERR_CONTAINER_NOT_FOUND = "Container not found: ";
+	private static final String LOG_UNPARSEABLE_REFERENCE = "Ignoring unparseable entity reference while prefetching: {}";
 
 	private final InfrastructurePlanRepository infrastructurePlanRepository;
 	private final ServiceAssignmentRepository serviceAssignmentRepository;
@@ -293,8 +298,8 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 					InfrastructurePlanValidityState.VALID,
 					InfrastructurePlanExecutionState.COMPLETED);
 		}
-		Map<UUID, Facility> facilitiesById = new LinkedHashMap<>();
-		Map<UUID, Container> containersById = new LinkedHashMap<>();
+		ReferencedEntities referenced = this.loadReferencedEntities(algorithmResponse);
+		Map<UUID, Facility> facilitiesById = new HashMap<>();
 		List<ServiceAssignment> serviceAssignments = new ArrayList<>();
 		List<DailyPlan> dailyPlans = new ArrayList<>();
 		JSONArray clustersNode = algorithmResponse.optJSONArray(FIELD_CLUSTERS);
@@ -302,11 +307,12 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 			logger.info("Processing {} clusters...", clustersNode.length());
 			for (int i = 0; i < clustersNode.length(); i++) {
 				JSONObject clusterNode = clustersNode.getJSONObject(i);
-				Facility facility = resolveFacility(clusterNode.opt(FIELD_FACILITY));
+				Facility facility = this.resolveFacility(clusterNode.opt(FIELD_FACILITY), referenced.facilities());
 				logger.debug("Processing cluster for facility: {}", facility.getId());
 				plan.addFacility(facility);
 				facilitiesById.put(facility.getId(), facility);
-				List<Container> assignedContainers = resolveContainers(clusterNode.optJSONArray(FIELD_ASSIGNED_CONTAINERS), containersById);
+				List<Container> assignedContainers = this.resolveContainers(
+						clusterNode.optJSONArray(FIELD_ASSIGNED_CONTAINERS), referenced.containers());
 				if (assignedContainers == null || assignedContainers.isEmpty()) {
 					logger.info("Cluster for facility {} has no assigned containers. Skipping ServiceAssignment.", facility.getId());
 					continue;
@@ -331,7 +337,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 					logger.error("Facility not found in algorithm clusters for daily plan: {}", facilityId);
 					throw new NoSuchElementException("Facility not found in algorithm clusters: " + facilityId);
 				}
-				Vehicle vehicle = resolveVehicle(dailyPlanNode.opt(FIELD_VEHICLE));
+				Vehicle vehicle = this.resolveVehicle(dailyPlanNode.opt(FIELD_VEHICLE), referenced.vehicles());
 				LocalDate serviceDate = LocalDate.parse(dailyPlanNode.getString(FIELD_SERVICE_DATE));
 				PlanDay planDay = dailyPlanNode.has(FIELD_PLAN_DAY) && !dailyPlanNode.isNull(FIELD_PLAN_DAY) ? new PlanDay(dailyPlanNode.getInt(FIELD_PLAN_DAY)) : null;
 				CollectedWeightKilograms totalCollectedKilograms = CollectedWeightKilograms.fromKilograms(
@@ -340,7 +346,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 						dailyPlanNode.optDouble(FIELD_TOTAL_COLLECTED_LITERS, 0.0));
 				Distance totalDistanceMeters = Distance.fromMeters(
 						dailyPlanNode.optDouble(FIELD_TOTAL_DISTANCE_METERS, 0.0));
-				List<Stop> stops = readStops(dailyPlanNode.optJSONArray(FIELD_STOPS), containersById);
+				List<Stop> stops = this.readStops(dailyPlanNode.optJSONArray(FIELD_STOPS), referenced.containers());
 				DailyPlan dailyPlan = new DailyPlan(
 						plan,
 						facility,
@@ -359,12 +365,13 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 			logger.warn("No daily plans found in algorithm response");
 		}
 		JSONArray containerStateMonitoringNode = algorithmResponse.optJSONArray(FIELD_CONTAINER_STATE_MONITORING);
-		List<ContainerDailyState> containerDailyStates = readContainerDailyStates(containerStateMonitoringNode, plan);
+		List<ContainerDailyState> containerDailyStates = this.readContainerDailyStates(
+				containerStateMonitoringNode, plan, referenced.containers());
 		for (ContainerDailyState containerDailyState : containerDailyStates) {
 			plan.addContainerDailyState(containerDailyState);
-			if (this.containerDailyStateRepository != null) {
-				this.containerDailyStateRepository.save(containerDailyState);
-			}
+		}
+		if (this.containerDailyStateRepository != null) {
+			this.containerDailyStateRepository.saveAll(containerDailyStates);
 		}
 		plan.updateAlgorithmMetrics(
 				CollectedWeightKilograms.fromKilograms(algorithmResponse.optDouble(FIELD_TOTAL_COLLECTED_KILOGRAMS, 0.0)),
@@ -376,15 +383,9 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 		if (existingPlan != null) {
 			plan.markExecutionCompleted();
 		}
-		for (ServiceAssignment serviceAssignment : serviceAssignments) {
-			logger.debug("Saving ServiceAssignment for facility: {}", serviceAssignment.getFacility().getId());
-			this.serviceAssignmentRepository.save(serviceAssignment);
-		}
+		this.serviceAssignmentRepository.saveAll(serviceAssignments);
 		logger.info("Saved {} service assignments to MongoDB", serviceAssignments.size());
-		for (DailyPlan dailyPlan : dailyPlans) {
-			logger.debug("Saving DailyPlan for facility: {} on date: {}", dailyPlan.getFacility().getId(), dailyPlan.getServiceDate());
-			this.dailyPlanRepository.save(dailyPlan);
-		}
+		this.dailyPlanRepository.saveAll(dailyPlans);
 		logger.info("Saved {} daily plans to MongoDB", dailyPlans.size());
 		logger.info("Saved {} container daily states to MongoDB", containerDailyStates.size());
 		logger.info("Saving InfrastructurePlan...");
@@ -413,11 +414,113 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	}
 
 	/**
-	 * Reads a list of Container snapshots from a JSON array node and registers them by ID.
+	 * Loads, with one batched read per entity type, every facility, vehicle and container
+	 * referenced anywhere in the algorithm response (clusters, daily plans, stops and
+	 * container state monitoring). This replaces one {@code findById} per reference.
 	 *
-	 * @param containersNode the JSON array node containing container data
-	 * @param containersById map to register each parsed container by its UUID
-	 * @return list of parsed Container entities
+	 * <p>Identifiers are collected leniently: malformed references are ignored here, and
+	 * the parsing pass that follows validates them and raises or skips exactly as before.
+	 *
+	 * @param algorithmResponse the parsed algorithm response
+	 * @return the referenced entities found in the repositories, indexed by identifier
+	 */
+	private ReferencedEntities loadReferencedEntities(JSONObject algorithmResponse) {
+		Set<UUID> facilityIds = new LinkedHashSet<>();
+		Set<UUID> vehicleIds = new LinkedHashSet<>();
+		Set<UUID> containerIds = new LinkedHashSet<>();
+		JSONArray clustersNode = algorithmResponse.optJSONArray(FIELD_CLUSTERS);
+		if (clustersNode != null) {
+			for (int i = 0; i < clustersNode.length(); i++) {
+				JSONObject clusterNode = clustersNode.optJSONObject(i);
+				if (clusterNode == null) {
+					continue;
+				}
+				this.collectReferencedId(clusterNode.opt(FIELD_FACILITY), facilityIds);
+				this.collectReferencedIds(clusterNode.optJSONArray(FIELD_ASSIGNED_CONTAINERS), null, containerIds);
+			}
+		}
+		JSONArray dailyPlansNode = algorithmResponse.optJSONArray(FIELD_DAILY_PLANS);
+		if (dailyPlansNode != null) {
+			for (int i = 0; i < dailyPlansNode.length(); i++) {
+				JSONObject dailyPlanNode = dailyPlansNode.optJSONObject(i);
+				if (dailyPlanNode == null) {
+					continue;
+				}
+				this.collectReferencedId(dailyPlanNode.opt(FIELD_VEHICLE), vehicleIds);
+				this.collectReferencedIds(dailyPlanNode.optJSONArray(FIELD_STOPS), FIELD_CONTAINER_ID, containerIds);
+			}
+		}
+		this.collectReferencedIds(
+				algorithmResponse.optJSONArray(FIELD_CONTAINER_STATE_MONITORING), FIELD_CONTAINER_ID, containerIds);
+		return new ReferencedEntities(
+				indexById(this.facilityRepository.findAllById(facilityIds), Facility::getId),
+				indexById(this.vehicleRepository.findAllById(vehicleIds), Vehicle::getId),
+				indexById(this.containerRepository.findAllById(containerIds), Container::getId));
+	}
+
+	/**
+	 * Collects the identifiers referenced by every element of a JSON array.
+	 *
+	 * @param nodes     JSON array (may be null)
+	 * @param fieldName when not null, each element is an object and the reference is this field;
+	 *                  when null, each element is the reference itself (UUID string or object with id)
+	 * @param ids       set that receives the parsed identifiers
+	 */
+	private void collectReferencedIds(JSONArray nodes, String fieldName, Set<UUID> ids) {
+		if (nodes == null) {
+			return;
+		}
+		for (int i = 0; i < nodes.length(); i++) {
+			Object node = nodes.opt(i);
+			if (fieldName == null) {
+				this.collectReferencedId(node, ids);
+			} else if (node instanceof JSONObject) {
+				this.collectReferencedId(((JSONObject) node).opt(fieldName), ids);
+			}
+		}
+	}
+
+	/**
+	 * Adds the identifier of a reference (a UUID string or an object with an {@code id} field)
+	 * to the set, ignoring anything that cannot be parsed.
+	 *
+	 * @param node reference node (may be null)
+	 * @param ids  set that receives the parsed identifier
+	 */
+	private void collectReferencedId(Object node, Set<UUID> ids) {
+		Object value = node instanceof JSONObject ? ((JSONObject) node).opt(FIELD_ID) : node;
+		if (!(value instanceof String)) {
+			return;
+		}
+		try {
+			ids.add(UUID.fromString((String) value));
+		} catch (IllegalArgumentException ex) {
+			logger.trace(LOG_UNPARSEABLE_REFERENCE, value);
+		}
+	}
+
+	/**
+	 * Indexes entities by identifier.
+	 *
+	 * @param <T>         entity type
+	 * @param entities    entities to index
+	 * @param idExtractor function returning the identifier of an entity
+	 * @return map from identifier to entity
+	 */
+	private static <T> Map<UUID, T> indexById(List<T> entities, Function<T, UUID> idExtractor) {
+		Map<UUID, T> entitiesById = new HashMap<>();
+		for (T entity : entities) {
+			entitiesById.put(idExtractor.apply(entity), entity);
+		}
+		return entitiesById;
+	}
+
+	/**
+	 * Reads the containers referenced by a JSON array node, keeping only those that exist.
+	 *
+	 * @param containersNode the JSON array node containing container references
+	 * @param containersById prefetched containers indexed by identifier
+	 * @return list of referenced Container entities, in the order of the node
 	 */
 	private List<Container> resolveContainers(JSONArray containersNode, Map<UUID, Container> containersById) {
 		List<Container> containers = new ArrayList<>();
@@ -448,10 +551,10 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 			} else {
 				continue;
 			}
-			this.containerRepository.findById(containerId).ifPresent(container -> {
+			Container container = containersById.get(containerId);
+			if (container != null) {
 				containers.add(container);
-				containersById.put(container.getId(), container);
-			});
+			}
 		}
 		return containers;
 	}
@@ -460,7 +563,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	 * Reads a list of Stop entities from a JSON array node, resolving each container reference.
 	 *
 	 * @param stopsNode      the JSON array node containing stop data
-	 * @param containersById map of already-parsed containers keyed by UUID
+	 * @param containersById prefetched containers indexed by identifier
 	 * @return list of parsed Stop entities
 	 */
 	private List<Stop> readStops(JSONArray stopsNode, Map<UUID, Container> containersById) {
@@ -488,12 +591,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 				}
 				container = containersById.get(containerId);
 				if (container == null) {
-					container = this.containerRepository.findById(containerId).orElse(null);
-					if (container != null) {
-						containersById.put(container.getId(), container);
-					} else {
-						continue;
-					}
+					continue;
 				}
 			}
 			String collectedAtRaw = stopNode.has(FIELD_COLLECTED_AT) && !stopNode.isNull(FIELD_COLLECTED_AT)
@@ -521,9 +619,13 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	 *
 	 * @param containerStateMonitoringNode JSON array with container daily states
 	 * @param infrastructurePlan           parent plan being completed
+	 * @param containersById               prefetched containers indexed by identifier
 	 * @return list of parsed ContainerDailyState entities
 	 */
-	private List<ContainerDailyState> readContainerDailyStates(JSONArray containerStateMonitoringNode, InfrastructurePlan infrastructurePlan) {
+	private List<ContainerDailyState> readContainerDailyStates(
+			JSONArray containerStateMonitoringNode,
+			InfrastructurePlan infrastructurePlan,
+			Map<UUID, Container> containersById) {
 		List<ContainerDailyState> containerDailyStates = new ArrayList<>();
 		if (containerStateMonitoringNode == null) {
 			return containerDailyStates;
@@ -560,8 +662,10 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 			ContainerStatus status = ContainerStatus.fromString(statusRaw);
 			try {
 				UUID containerUuid = UUID.fromString(containerId);
-				Container container = this.containerRepository.findById(containerUuid)
-						.orElseThrow(() -> new NoSuchElementException("Container not found: " + containerUuid));
+				Container container = containersById.get(containerUuid);
+				if (container == null) {
+					throw new NoSuchElementException(ERR_CONTAINER_NOT_FOUND + containerUuid);
+				}
 				ContainerDailyState containerDailyState = new ContainerDailyState(
 						infrastructurePlan,
 						container,
@@ -585,12 +689,13 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	/**
 	 * Resolves a Facility from a JSON node.
 	 *
-	 * @param facilityNode the JSON node representing the facility
+	 * @param facilityNode   the JSON node representing the facility
+	 * @param facilitiesById prefetched facilities indexed by identifier
 	 * @return the resolved Facility
 	 * @throws IllegalArgumentException if the node is missing or malformed
 	 * @throws NoSuchElementException if the facility is not found
 	 */
-	private Facility resolveFacility(Object facilityNode) {
+	private Facility resolveFacility(Object facilityNode, Map<UUID, Facility> facilitiesById) {
 		UUID id;
 		if (facilityNode == null || facilityNode == JSONObject.NULL) {
 			throw new IllegalArgumentException(ERR_FACILITY_NODE_REQUIRED);
@@ -603,19 +708,23 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 		} else {
 			throw new IllegalArgumentException(ERR_FACILITY_INVALID_FORMAT);
 		}
-		return this.facilityRepository.findById(id)
-				.orElseThrow(() -> new NoSuchElementException(ERR_FACILITY_NOT_FOUND + id));
+		Facility facility = facilitiesById.get(id);
+		if (facility == null) {
+			throw new NoSuchElementException(ERR_FACILITY_NOT_FOUND + id);
+		}
+		return facility;
 	}
 
 	/**
 	 * Resolves a Vehicle from a JSON node.
 	 *
-	 * @param vehicleNode the JSON node representing the vehicle
+	 * @param vehicleNode  the JSON node representing the vehicle
+	 * @param vehiclesById prefetched vehicles indexed by identifier
 	 * @return the resolved Vehicle
 	 * @throws IllegalArgumentException if the node is missing or malformed
 	 * @throws NoSuchElementException if the vehicle is not found
 	 */
-	private Vehicle resolveVehicle(Object vehicleNode) {
+	private Vehicle resolveVehicle(Object vehicleNode, Map<UUID, Vehicle> vehiclesById) {
 		UUID id;
 		if (vehicleNode == null || vehicleNode == JSONObject.NULL) {
 			throw new IllegalArgumentException(ERR_VEHICLE_NODE_REQUIRED);
@@ -628,8 +737,11 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 		} else {
 			throw new IllegalArgumentException(ERR_VEHICLE_INVALID_FORMAT);
 		}
-		return this.vehicleRepository.findById(id)
-				.orElseThrow(() -> new NoSuchElementException(ERR_VEHICLE_NOT_FOUND + id));
+		Vehicle vehicle = vehiclesById.get(id);
+		if (vehicle == null) {
+			throw new NoSuchElementException(ERR_VEHICLE_NOT_FOUND + id);
+		}
+		return vehicle;
 	}
 
 	/**
@@ -662,5 +774,18 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 			logger.debug("Skipping invalid time value: {}", value);
 			return null;
 		}
+	}
+
+	/**
+	 * Facilities, vehicles and containers referenced by an algorithm response, loaded once.
+	 *
+	 * @param facilities facilities indexed by identifier
+	 * @param vehicles   vehicles indexed by identifier
+	 * @param containers containers indexed by identifier
+	 */
+	private record ReferencedEntities(
+			Map<UUID, Facility> facilities,
+			Map<UUID, Vehicle> vehicles,
+			Map<UUID, Container> containers) {
 	}
 }

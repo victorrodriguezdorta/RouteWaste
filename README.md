@@ -13,6 +13,8 @@ Video DEMO: https://www.youtube.com/watch?v=jKH_b8NVqXg
 
 📊 [Observability documentation](observability/README.md)
 
+📓 [Work log (Spanish)](docs/DIARIO.md): what has been done, why, and the final results of each task
+
 ### Tech Stack
 
 ![Vue 3](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)
@@ -53,6 +55,8 @@ The solution focuses on waste collection planning for a municipal or regional co
 | `front-end/` | Vue 3 + TypeScript application for the user interface and E2E tests. |
 | `algorithm/` | Standalone Java planning engine used by the back-end to execute the optimization logic. |
 | `observability/` | Grafana dashboard and provisioning for the optional observability stack ([documentation](observability/README.md)). |
+| `loadtest/` | Load test script for the algorithm execution endpoint (results go to `loadtest/results/`, ignored by git). |
+| `docs/` | Work log ([`DIARIO.md`](docs/DIARIO.md), Spanish) with every task, its decisions and final results. |
 | Root `sensor-app/` | Monorepo scripts for Docker, Newman, and end-to-end test orchestration. |
 
 ## Domain Model
@@ -335,6 +339,7 @@ npm run test:api:full
 | `npm run test:api:wait` | Waits until the API-test back-end is ready. |
 | `npm run test:e2e` | Runs Playwright against the isolated API-test back-end. |
 | `npm run test:e2e:full` | Builds the JAR, starts the stack, runs E2E tests, and shuts the stack down. |
+| `python loadtest/run.py` | Load test of the algorithm execution (sizes × concurrency) against the running stack; see the [observability documentation](observability/README.md#load-test-baseline-of-the-docker-image-runner). |
 
 ## Docker
 

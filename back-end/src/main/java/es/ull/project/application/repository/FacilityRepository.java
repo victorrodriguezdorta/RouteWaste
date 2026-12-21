@@ -4,6 +4,9 @@ import es.ull.project.application.repository.query.FacilitySearchCriteria;
 import es.ull.project.domain.entity.Facility;
 import es.ull.project.domain.enumerate.FacilityStatus;
 import es.ull.project.domain.enumerate.FacilityType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +60,28 @@ public interface FacilityRepository {
      * @return optional containing the facility when present
      */
     public abstract Optional<Facility> findById(UUID id);
+
+    /**
+     * Finds every facility whose identifier is in the given collection. Identifiers that
+     * do not exist are absent from the result. Adapters that can read several documents
+     * in one request should override this default, which calls {@link #findById(UUID)}
+     * once per distinct identifier.
+     *
+     * @param ids facility identifiers (null identifiers are ignored)
+     * @return the facilitys found, in no particular order
+     */
+    public default List<Facility> findAllById(Collection<UUID> ids) {
+        List<Facility> found = new ArrayList<>();
+        if (ids == null) {
+            return found;
+        }
+        for (UUID id : new LinkedHashSet<>(ids)) {
+            if (id != null) {
+                this.findById(id).ifPresent(found::add);
+            }
+        }
+        return found;
+    }
 
     /**
      * Finds all facilities with pagination support.

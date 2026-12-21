@@ -2,6 +2,7 @@ package es.ull.project.adapter.mongodb.repository;
 
 import es.ull.project.adapter.mongodb.MongoFields;
 import es.ull.project.adapter.mongodb.query.FacilitySearchCriteriaBuilder;
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.adapter.mongodb.support.MongoEnumTypeCounts;
 import es.ull.project.application.repository.FacilityRepository;
 import es.ull.project.application.repository.query.FacilitySearchCriteria;
@@ -9,6 +10,7 @@ import es.ull.project.domain.entity.Facility;
 import es.ull.project.domain.enumerate.FacilityStatus;
 import es.ull.project.domain.enumerate.FacilityType;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -204,5 +206,17 @@ public class FacilityMongoRepository implements FacilityRepository {
                 COLLECTION_NAME,
                 MongoFields.FACILITY_TYPE,
                 FacilityType.class);
+    }
+
+    /**
+     * Finds every facility whose identifier is in the given collection with a single
+     * {@code $in} query instead of one query per identifier.
+     *
+     * @param ids facility identifiers (null identifiers are ignored)
+     * @return the facilitys found, in no particular order
+     */
+    @Override
+    public List<Facility> findAllById(Collection<UUID> ids) {
+        return MongoBatchOperations.findAllById(this.mongoTemplate, Facility.class, COLLECTION_NAME, ids);
     }
 }

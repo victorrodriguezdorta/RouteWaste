@@ -1,0 +1,7 @@
+# Profile "dev": active in the Docker stack (SPRING_PROFILES_ACTIVE=dev,docker).
+# The default application.yml logs es.ull.project at DEBUG, which writes the whole algorithm
+# payload and response (hundreds of KB per execution) to the log and, with observability on,
+# to Loki. INFO keeps the execution milestones (start/end, sizes, exit code) without the payloads.
+logging:
+  level:
+    es.ull.project: INFO

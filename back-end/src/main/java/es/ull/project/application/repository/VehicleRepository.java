@@ -3,6 +3,9 @@ package es.ull.project.application.repository;
 import es.ull.project.application.repository.query.VehicleSearchCriteria;
 import es.ull.project.domain.entity.Vehicle;
 import es.ull.project.domain.enumerate.VehicleType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -81,6 +84,28 @@ public interface VehicleRepository {
      * @return optional containing the vehicle if found
      */
     public abstract Optional<Vehicle> findById(UUID id);
+
+    /**
+     * Finds every vehicle whose identifier is in the given collection. Identifiers that
+     * do not exist are absent from the result. Adapters that can read several documents
+     * in one request should override this default, which calls {@link #findById(UUID)}
+     * once per distinct identifier.
+     *
+     * @param ids vehicle identifiers (null identifiers are ignored)
+     * @return the vehicles found, in no particular order
+     */
+    public default List<Vehicle> findAllById(Collection<UUID> ids) {
+        List<Vehicle> found = new ArrayList<>();
+        if (ids == null) {
+            return found;
+        }
+        for (UUID id : new LinkedHashSet<>(ids)) {
+            if (id != null) {
+                this.findById(id).ifPresent(found::add);
+            }
+        }
+        return found;
+    }
 
     /**
      * Counts all vehicles in the repository.

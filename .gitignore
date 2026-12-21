@@ -53,3 +53,6 @@ backup_front-end
 
 # OpenTelemetry Java agent downloaded for local runs (see README > Observability)
 back-end/.otel/
+
+# Load test output (loadtest/run.py)
+loadtest/results/

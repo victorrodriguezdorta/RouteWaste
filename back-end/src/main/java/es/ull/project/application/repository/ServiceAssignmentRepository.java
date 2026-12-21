@@ -2,6 +2,8 @@ package es.ull.project.application.repository;
 
 import es.ull.project.domain.entity.ServiceAssignment;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +44,27 @@ public interface ServiceAssignmentRepository {
      * @return persisted ServiceAssignment
      */
     public abstract ServiceAssignment save(ServiceAssignment entity);
+
+    /**
+     * Persists every service assignment in the given order. Adapters that can write several documents
+     * in one request should override this default, which calls {@link #save(ServiceAssignment)} once
+     * per entity.
+     *
+     * @param entities service assignments to persist (null entries are ignored)
+     * @return the persisted service assignments, in the given order
+     */
+    public default List<ServiceAssignment> saveAll(Collection<ServiceAssignment> entities) {
+        List<ServiceAssignment> saved = new ArrayList<>();
+        if (entities == null) {
+            return saved;
+        }
+        for (ServiceAssignment entity : entities) {
+            if (entity != null) {
+                saved.add(this.save(entity));
+            }
+        }
+        return saved;
+    }
 
     /**
      * Find a service assignment by UUID.

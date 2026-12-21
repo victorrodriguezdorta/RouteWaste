@@ -1,11 +1,13 @@
 package es.ull.project.adapter.mongodb.repository;
 
+import es.ull.project.adapter.mongodb.support.MongoBatchOperations;
 import es.ull.project.adapter.mongodb.support.MongoEnumTypeCounts;
 import es.ull.project.application.repository.ContainerRepository;
 import es.ull.project.application.repository.query.ContainerSearchCriteria;
 import es.ull.project.domain.entity.Container;
 import es.ull.project.domain.enumerate.WasteType;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -227,5 +229,17 @@ public class ContainerMongoRepository implements ContainerRepository {
                 COLLECTION_NAME,
                 FIELD_WASTE_TYPE,
                 WasteType.class);
+    }
+
+    /**
+     * Finds every container whose identifier is in the given collection with a single
+     * {@code $in} query instead of one query per identifier.
+     *
+     * @param ids container identifiers (null identifiers are ignored)
+     * @return the containers found, in no particular order
+     */
+    @Override
+    public List<Container> findAllById(Collection<UUID> ids) {
+        return MongoBatchOperations.findAllById(this.mongoTemplate, Container.class, COLLECTION_NAME, ids);
     }
 }

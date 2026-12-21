@@ -3,6 +3,9 @@ package es.ull.project.application.repository;
 import es.ull.project.domain.entity.Container;
 import es.ull.project.domain.enumerate.WasteType;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -74,6 +77,28 @@ public interface ContainerRepository {
      * @return optional containing the container when found
      */
     public abstract Optional<Container> findById(UUID id);
+
+    /**
+     * Finds every container whose identifier is in the given collection. Identifiers that
+     * do not exist are absent from the result. Adapters that can read several documents
+     * in one request should override this default, which calls {@link #findById(UUID)}
+     * once per distinct identifier.
+     *
+     * @param ids container identifiers (null identifiers are ignored)
+     * @return the containers found, in no particular order
+     */
+    public default List<Container> findAllById(Collection<UUID> ids) {
+        List<Container> found = new ArrayList<>();
+        if (ids == null) {
+            return found;
+        }
+        for (UUID id : new LinkedHashSet<>(ids)) {
+            if (id != null) {
+                this.findById(id).ifPresent(found::add);
+            }
+        }
+        return found;
+    }
 
     /**
      * Find containers with advanced search criteria and pagination.
