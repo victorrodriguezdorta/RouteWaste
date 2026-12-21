@@ -13,8 +13,12 @@
     "test:api:generate": "npm run postman:generate && npm run test:api",
     "test:e2e": "npm run test:api:wait && npm --prefix front-end run test:e2e",
     "test:e2e:full": "npm run test:api:jar && npm run test:api:stack:up && npm run test:e2e && npm run test:api:stack:down",
+    "start": "node scripts/start.mjs",
+    "stop": "docker compose --profile full down",
+    "logs": "docker compose --profile full logs -f --tail 100",
+    "status": "docker compose --profile full ps",
     "docker:fe:build": "node scripts/build-front-end-for-docker.mjs",
-    "docker:full": "node scripts/docker-full-up.mjs",
+    "docker:full": "node scripts/start.mjs",
     "docker:full:down": "docker compose --profile full down"
   },
   "devDependencies": {

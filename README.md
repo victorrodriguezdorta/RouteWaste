@@ -340,29 +340,54 @@ cp .env.example .env
 
 The root `.env.example` contains the shared Docker secret needed to build the images. The front-end also has its own `front-end/.env.example` for `VITE_APP_API_URL`.
 
-### Full stack
+### Full stack (one command)
+
+With Docker Desktop running:
 
 ```bash
 npm install
-npm run docker:full
+npm start
 ```
 
-This command builds the front-end locally, builds the algorithm image, and then starts the full stack with Docker Compose.
+`npm start` (`scripts/start.mjs`) does everything and, when the stack is healthy, prints the application URL and opens it in the browser:
 
-### Stop the stack
+1. Builds the front-end on the host (`front-end/dist`).
+2. Builds the algorithm image `sensor-app_algorithm:latest`.
+3. Builds and starts MongoDB, the back-end and the front-end (`docker compose --profile full up --build --wait`). Healthchecks make each service wait for the previous one.
+4. Checks the full path front-end → back-end → MongoDB through nginx.
 
-```bash
-npm run docker:full:down
+Options: `npm start -- --no-open` (do not open the browser), `npm start -- --skip-front-build` (reuse the existing `dist`).
+
+| Command | Description |
+|---------|-------------|
+| `npm start` | Build and start the whole stack, print the URL. |
+| `npm run stop` | Stop and remove the containers (MongoDB data is kept in the `mongodb_volume` volume). |
+| `npm run logs` | Follow the logs of all containers. |
+| `npm run status` | Show container status and health. |
+
+### How the containers communicate
+
 ```
+Browser ──► front-end (nginx :80) ──/api/──► back-end (:8080) ──► mongodb (:27017)
+                                                 │
+                                                 └─ docker run -i sensor-app_algorithm:latest
+                                                    (host Docker socket, JSON via stdin/stdout)
+```
+
+- nginx serves the Vue build and proxies `/api/` (including the SSE endpoint) to the back-end, so the UI only needs one URL and no CORS.
+- The back-end runs with the Spring profile `docker` and launches a short-lived algorithm container for each execution through `/var/run/docker.sock`.
+- The front-end is built on the host because installing `@ull-tfg/ull-tfg-typescript@1.0.0` inside Docker currently fails with `409 Package file checksum mismatch` from GitHub Packages. Once the package is republished, `FRONTEND_DOCKERFILE=Dockerfile` builds it fully inside Docker.
 
 ### Services and URLs
 
 | Service | URL |
 |---------|-----|
-| Front-end | `http://localhost` |
+| Application (front-end) | `http://localhost` |
 | Back-end API | `http://localhost:8080/api/v1/` |
 | Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | MongoDB (from Docker host) | `mongodb://localhost:27018/db-application` |
+
+Host ports can be changed in `.env` with `FRONTEND_PORT`, `BACKEND_PORT` and `MONGO_PORT`.
 
 ## API Test Stack
 

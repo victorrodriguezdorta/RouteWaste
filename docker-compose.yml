@@ -6,25 +6,33 @@ services:
     image: sensor-app_algorithm:latest
     profiles: ["algorithm"]
 
-  # Front-end (build locally — kaizten/sensor-app_front-end is private/unavailable)
-  # If npm fails with "checksum mismatch" on GitHub Packages, build on the host first:
-  #   cd front-end && npm install && npm run build && cd ..
-  #   FRONTEND_DOCKERFILE=Dockerfile.dist docker compose --profile full up -d --build
+  # Front-end: nginx serves the Vue build and proxies /api/ to the back-end (front-end/nginx.conf).
+  # Default Dockerfile.dist packages front-end/dist built on the host (`npm start` does it for you),
+  # because installing @ull-tfg/ull-tfg-typescript inside Docker fails with
+  # "409 Package file checksum mismatch" from GitHub Packages.
+  # FRONTEND_DOCKERFILE=Dockerfile builds everything inside Docker once that package is fixed.
   front-end:
     build:
       context: ./front-end
-      dockerfile: ${FRONTEND_DOCKERFILE:-Dockerfile}
+      dockerfile: ${FRONTEND_DOCKERFILE:-Dockerfile.dist}
       secrets:
         - github_token
     image: sensor-app_front-end:local
     container_name: front-end
+    restart: unless-stopped
     ports:
-      - 80:80
+      - ${FRONTEND_PORT:-80}:80
     depends_on:
-      - back-end
+      back-end:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     profiles: ["full"]
   # Back-end (build locally — image kaizten/sensor-app_back-end is private)
-  # Profile "docker" + socket: runs algorithm via "docker run sensor-app_algorithm:latest"
+  # Profile "docker" + socket: runs algorithm via "docker run -i sensor-app_algorithm:latest"
   back-end:
     build:
       context: ./back-end
@@ -33,15 +41,24 @@ services:
         - github_token
     image: sensor-app_back-end:local
     container_name: back-end
+    restart: unless-stopped
     ports:
-      - 8080:8080    
+      - ${BACKEND_PORT:-8080}:8080
     environment:
-      - SPRING_DATA_MONGODB_URI=mongodb://mongo:27017/db-application
+      - SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/db-application
       - SPRING_PROFILES_ACTIVE=dev,docker
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+    # Readiness = API answering and able to query MongoDB.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/application-overview || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
     profiles: ["back-end", "full"]
 
   # Back-end for Newman / REST API tests (isolated MongoDB database, port 8081 on host)
@@ -67,18 +84,25 @@ services:
   
   # MongoDB (host port 27018 avoids conflict with a local MongoDB on 27017)
   mongodb:
-    image: mongo:latest
+    image: mongo:8.2
     container_name: mongo
+    restart: unless-stopped
     command: mongod --port 27017
     ports:
-      - 27018:27017
+      - ${MONGO_PORT:-27018}:27017
     volumes:
       - mongodb_volume:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     profiles: ["database", "back-end", "full"]
 
   # Internal MongoDB for Newman / REST API tests (no host port, no conflict with local MongoDB)
   mongodb-api-test:
-    image: mongo:latest
+    image: mongo:8.2
     container_name: mongo-api-test
     command: mongod --port 27017
     volumes:

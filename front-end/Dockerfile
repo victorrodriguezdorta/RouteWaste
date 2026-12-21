@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Develop stage
-FROM node:20-alpine AS develop-stage
+FROM node:22-alpine AS develop-stage
 LABEL maintainer="ull@ull.es"
 WORKDIR /app
 RUN --mount=type=secret,id=github_token \
