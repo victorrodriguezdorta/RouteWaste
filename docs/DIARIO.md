@@ -16,6 +16,7 @@ Registro cronológico de lo que se va haciendo en el proyecto: qué se pidió, q
 | 5 | 2026-12-21 | [Prueba de carga: línea base del runner `docker-image`](#5--2026-12-21--prueba-de-carga-línea-base-del-runner-docker-image) | ⚠️ Parcial: faltan concurrencias 10 y 20 (sin commit) |
 | 6 | 2026-12-21 | [Creación de este diario](#6--2026-12-21--creación-de-este-diario) | ✅ Hecho (sin commit) |
 | 7 | 2026-12-21 | [Persistencia por lotes: fin del N+1 en `persist-result`](#7--2026-12-21--persistencia-por-lotes-fin-del-n1-en-persist-result) | ✅ Hecho (sin commit) |
+| 8 | 2026-12-21 | [Límite de memoria de WSL2 (`vmmemWSL`)](#8--2026-12-21--límite-de-memoria-de-wsl2-vmmemwsl) | ⚠️ Fichero creado; falta `wsl --shutdown` para aplicarlo |
 
 Pendientes abiertos: ver [al final](#pendientes-abiertos).
 
@@ -256,11 +257,46 @@ Pico de memoria: back-end 506 MiB (antes 812 MiB), MongoDB 297 MiB, otel-lgtm 1,
 
 ---
 
+## 8 · 2026-12-21 · Límite de memoria de WSL2 (`vmmemWSL`)
+
+**Petición.** El proceso `vmmemWSL` (la VM de WSL2 donde corren Docker Desktop y Ubuntu) consumía el 38,6 % de la RAM del equipo. Reducirlo.
+
+**Diagnóstico.** De 15,7 GB de RAM, la VM ocupaba ≈6 GB:
+
+| Origen | Memoria |
+|--------|---------|
+| `otel-lgtm` | 1,30 GB |
+| `back-end` | 466 MB |
+| `mongo` | 162 MB |
+| `front-end` | 21 MB |
+| Caché de disco de Linux (builds, imágenes, Mongo) | resto (≈4 GB) |
+
+No existía `.wslconfig`: por defecto WSL2 puede usar hasta el 50 % de la RAM (≈7,8 GB) y no devuelve la caché a Windows.
+
+**Qué se hizo.** Se creó `C:\Users\vdort\.wslconfig` (fuera del repo, configuración del equipo):
+
+```ini
+[wsl2]
+memory=6GB
+swap=2GB
+
+[experimental]
+autoMemoryReclaim=dropcache
+sparseVhd=true
+```
+
+**Por qué.** `memory=6GB` sobra para la pila completa (≈2 GB con Grafana). `dropcache` libera la caché sin usar; se descartó `gradual` porque da problemas con Docker Desktop. `sparseVhd` permite que el disco virtual se encoja.
+
+**Pendiente.** Aplicarlo con `npm run stop` → `wsl --shutdown` → `npm start`. Con el límite de 6 GB, la prueba de carga a concurrencia 10 y 20 (entrada 5) puede quedarse corta: si ocurre, subir temporalmente `memory` a 8 GB. Para ahorrar 1,3 GB, no levantar `otel-lgtm` si no se necesita.
+
+---
+
 ## Pendientes abiertos
 
 | Pendiente | Origen | Cómo cerrarlo |
 |-----------|--------|---------------|
-| Medir concurrencia 10 y 20 | Entrada 5 | Liberar RAM (cerrar aplicaciones) y lanzar `python loadtest/run.py --concurrency 10,20`. |
+| Medir concurrencia 10 y 20 | Entrada 5 | Liberar RAM (cerrar aplicaciones) y lanzar `python loadtest/run.py --concurrency 10,20`. Con el límite de WSL de la entrada 8, quizá haya que subir `memory` a 8 GB. |
+| Aplicar el límite de memoria de WSL2 | Entrada 8 | `npm run stop`, `wsl --shutdown` y `npm start`. |
 | ~~Persistencia con patrón N+1~~ | Entradas 1 y 5 | ✅ Resuelto en la entrada 7 (5.960 → 9 comandos en `persist-result`). |
 | N+1 en `resolve-entities` y en la validación de `POST /algorithms/execute` (629 comandos con 300 contenedores) | Entrada 7 | Usar `findAllById` en `RunAlgorithmExecutionJobService` y en la validación del controlador. |
 | Logs INFO por documento en los conversores de Mongo (≈560 KB a Loki por ejecución de 300) | Entrada 7 | Bajar a DEBUG los `logger.info` de `adapter/mongodb/reader` y `adapter/mongodb/writer`. |
