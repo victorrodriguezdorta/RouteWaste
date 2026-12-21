@@ -6,6 +6,11 @@
 
 **Waste collection infrastructure and daily route planning platform**
 
+Video DEMO: https://www.youtube.com/watch?v=jKH_b8NVqXg 
+
+## The complete project documentation is available here:  (Spanish)
+📄 [Project Report ](https://riull.ull.es/xmlui/handle/915/47918 )
+
 ### Tech Stack
 
 ![Vue 3](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)
