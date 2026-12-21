@@ -14,12 +14,15 @@
     "test:e2e": "npm run test:api:wait && npm --prefix front-end run test:e2e",
     "test:e2e:full": "npm run test:api:jar && npm run test:api:stack:up && npm run test:e2e && npm run test:api:stack:down",
     "start": "node scripts/start.mjs",
-    "stop": "docker compose --profile full down",
-    "logs": "docker compose --profile full logs -f --tail 100",
-    "status": "docker compose --profile full ps",
+    "start:observability": "node scripts/start.mjs --observability",
+    "stop": "docker compose --profile full --profile observability down",
+    "logs": "docker compose --profile full --profile observability logs -f --tail 100",
+    "status": "docker compose --profile full --profile observability ps",
+    "observability:up": "docker compose --profile observability up -d --wait",
+    "observability:down": "docker compose --profile observability down",
     "docker:fe:build": "node scripts/build-front-end-for-docker.mjs",
     "docker:full": "node scripts/start.mjs",
-    "docker:full:down": "docker compose --profile full down"
+    "docker:full:down": "docker compose --profile full --profile observability down"
   },
   "devDependencies": {
     "newman": "^6.2.1"

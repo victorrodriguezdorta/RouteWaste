@@ -43,6 +43,8 @@ Ambos lados siguen la misma separación (Sheriff la valida como `JAVA_HEXAGONAL`
 3. [AlgorithmDockerRunner](back-end/src/main/java/es/ull/project/adapter/docker/AlgorithmDockerRunner.java) ejecuta el módulo `algorithm` vía `docker compose run --rm algorithm` (local) o `docker run -i sensor-app_algorithm:latest` (perfil `docker`), enviando el JSON por **stdin** y extrayendo el último JSON válido de stdout. **Hace falta Docker disponible** para ejecutar el algoritmo desde el back-end.
 4. Se notifica por SSE (`plan-updated`) y el front lo escucha en `use-infrastructure-plan-execution-events.ts`.
 
+Observabilidad: `RunAlgorithmExecutionJobService` mide cada ejecución y sus fases a través del puerto `application/repository/observability/AlgorithmExecutionTelemetry` (adaptador `adapter/observability/OpenTelemetry*`, cableado en `ObservabilityConfiguration` con `GlobalOpenTelemetry`). El algoritmo añade `executionMetrics` (ms por fase interna) a su JSON de salida; el back-end lo lee de forma opcional. Sin el agente Java de OpenTelemetry todo es no-op.
+
 Invariantes de planes: editar una entidad maestra marca como `OBSOLETE` los planes que la usan (`InvalidateInfrastructurePlansOnEntityEditService`); borrarla elimina los planes que la referencian (`DeleteInfrastructurePlansReferencingEntityService`).
 
 ### Módulo `algorithm/` (`com.ull`)
@@ -79,8 +81,10 @@ cd algorithm && mvn test
 cd algorithm && mvn -DskipTests package assembly:single
 
 # Desde la raíz (Docker)
-npm start                    # scripts/start.mjs: build front en host + imagen algorithm + compose --profile full up --wait, verifica y abre http://localhost
+npm start                    # scripts/start.mjs: build front en host + imagen algorithm + compose --profile full up --wait, verifica y abre http://localhost (sin observabilidad)
 npm run stop | logs | status
+npm run start:observability  # igual que npm start + Grafana/otel-lgtm y agente OTel en el back-end
+npm run observability:up     # solo Grafana/otel-lgtm (http://localhost:3000)
 npm run test:api:full        # jar + stack api-test + Newman + down
 npm run test:e2e:full        # jar + stack api-test + Playwright + down
 npm run postman:generate     # regenera rest-api_tests.json / rest-api_environment.json
@@ -113,6 +117,7 @@ El historial de commits muestra muchos "sheriff errors fix": mantener `sheriff_e
 - `front-end` (nginx, `Dockerfile.dist` por defecto) sirve `front-end/dist` y hace proxy de `/api/` (incluido SSE, sin buffering) a `back-end:8080`; el build de producción usa `VITE_APP_API_URL=/api/v1/` (`.env.production`), es decir, mismo origen.
 - `back-end` (perfil Spring `docker`) → `mongodb:27017`; ejecuta el algoritmo con `docker run -i sensor-app_algorithm:latest` vía `/var/run/docker.sock` montado. La imagen del algoritmo debe existir antes (la construye `npm start`).
 - Healthchecks encadenados: mongodb (`mongosh ping`) → back-end (`/api/v1/application-overview`) → front-end.
+- Observabilidad **opt-in**: `otel-lgtm` (solo perfil `observability`; Grafana en `:3000`, OTLP en `:4317/:4318`). El back-end lleva el agente Java de OpenTelemetry en la imagen (`/otel/`), pero `JAVA_TOOL_OPTIONS=${OTEL_JAVA_AGENT_OPTIONS:-}` lo deja vacío por defecto; `npm run start:observability` (o `OBSERVABILITY=true` en `.env`) rellena esa variable y activa el perfil. Dashboard aprovisionado desde `observability/grafana/`. `depends_on` con `required: false`, así que sin el perfil todo arranca igual.
 - El front **no** se puede construir dentro de Docker: `@ull-tfg/ull-tfg-typescript@1.0.0` devuelve `409 Package file checksum mismatch` en GitHub Packages. Por eso se compila en el host con el `node_modules` existente; `build-front-end-for-docker.mjs` no reinstala si ya está. Esto también rompe el workflow de CI del front.
 - Puertos configurables en `.env`: `FRONTEND_PORT` (80), `BACKEND_PORT` (8080), `MONGO_PORT` (27018).
 
@@ -122,6 +127,7 @@ El historial de commits muestra muchos "sheriff errors fix": mantener `sheriff_e
 
 ## Notas
 
+- Observabilidad documentada en `observability/README.md`: cualquier cambio relacionado (métricas, fases, dashboard, runners) debe reflejarse ahí.
 - Documentación adicional: `back-end/CONTAINER_API_EXAMPLES.md`, `back-end/PRUEBAS-MONGODB.md`, `front-end/FRONTEND_FILTER_GUIDE.md` (puede estar desactualizada).
 - Swagger UI: `http://localhost:8080/swagger-ui.html`.
 - Entorno del autor: Windows; los scripts `.sh` requieren Git Bash/WSL.

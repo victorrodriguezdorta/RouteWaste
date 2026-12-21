@@ -7,6 +7,7 @@ import com.ull.io.DeliveryPlanningProblemJsonFileSupplier;
 import com.ull.io.DeliveryPlanningSolutionToJson;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
@@ -21,10 +22,21 @@ import org.json.JSONObject;
  * the JSON through stdin instead. This method supports both:
  * 1. args[0] - JSON as command line argument (for small payloads)
  * 2. stdin - JSON from standard input (for large payloads)
+ *
+ * <p>The output includes an {@code executionMetrics} object with the time (ms) spent in each
+ * step of this process, so the back-end can tell the algorithm time apart from the overhead of
+ * starting the container and the JVM.
  */
 public class Main {
 
   private static final int FIRST_ARGUMENT_INDEX = 0;
+  private static final long NANOS_PER_MILLI = 1_000_000L;
+  private static final String FIELD_EXECUTION_METRICS = "executionMetrics";
+  private static final String FIELD_JVM_STARTUP_MILLIS = "jvmStartupMillis";
+  private static final String FIELD_READ_INPUT_MILLIS = "readInputMillis";
+  private static final String FIELD_PARSE_MILLIS = "parseMillis";
+  private static final String FIELD_SOLVE_MILLIS = "solveMillis";
+  private static final String FIELD_SERIALIZE_MILLIS = "serializeMillis";
   private static final int JSON_PREVIEW_MAX_LENGTH = 2000;
   private static final String ALGORITHM_EXECUTION_FAILED = "Algorithm execution failed";
   private static final String ERROR_READING_STDIN = "Error reading from stdin: ";
@@ -50,7 +62,11 @@ public class Main {
    * @param args command-line arguments
    */
   public static void main(String[] args) {
+    long jvmStartupMillis = ManagementFactory.getRuntimeMXBean().getUptime();
+    long readStart = System.nanoTime();
     String problemString = readProblemJson(args);
+    long readInputMillis = elapsedMillis(readStart);
+    long parseStart = System.nanoTime();
     JSONObject jsonInstance = new JSONObject(problemString);
     try {
       DeliveryPlanningProblem problem =
@@ -58,9 +74,20 @@ public class Main {
               .get(jsonInstance)
               .findFirst()
               .orElseThrow(() -> new IllegalStateException(PARSE_PROBLEM_FAILED));
+      long parseMillis = elapsedMillis(parseStart);
+      long solveStart = System.nanoTime();
       Algorithm solver = new Algorithm(problem);
       DeliveryPlanningSolution solution = solver.run();
+      long solveMillis = elapsedMillis(solveStart);
+      long serializeStart = System.nanoTime();
       JSONObject output = new DeliveryPlanningSolutionToJson().apply(solution);
+      long serializeMillis = elapsedMillis(serializeStart);
+      output.put(FIELD_EXECUTION_METRICS, new JSONObject()
+          .put(FIELD_JVM_STARTUP_MILLIS, jvmStartupMillis)
+          .put(FIELD_READ_INPUT_MILLIS, readInputMillis)
+          .put(FIELD_PARSE_MILLIS, parseMillis)
+          .put(FIELD_SOLVE_MILLIS, solveMillis)
+          .put(FIELD_SERIALIZE_MILLIS, serializeMillis));
       System.out.println(output.toString(4));
     } catch (Exception e) {
       try {
@@ -77,6 +104,16 @@ public class Main {
       }
       throw new RuntimeException(ALGORITHM_EXECUTION_FAILED, e);
     }
+  }
+
+  /**
+   * Returns the milliseconds elapsed since the given {@link System#nanoTime()} value.
+   *
+   * @param startNanos start time in nanoseconds
+   * @return elapsed milliseconds
+   */
+  private static long elapsedMillis(long startNanos) {
+    return (System.nanoTime() - startNanos) / NANOS_PER_MILLI;
   }
 
   /**

@@ -9,6 +9,21 @@ package es.ull.project.application.repository.algorithm;
 public interface AlgorithmRunner {
 
     /**
+     * Name used when the runner does not identify itself.
+     */
+    String UNKNOWN_RUNNER_NAME = "unknown";
+
+    /**
+     * Identifies how the algorithm is run (e.g. docker-image, docker-compose), so telemetry
+     * can compare execution times between runner implementations.
+     *
+     * @return short runner name
+     */
+    default String getRunnerName() {
+        return UNKNOWN_RUNNER_NAME;
+    }
+
+    /**
      * Executes the external algorithm with the provided processed JSON payload.
      *
      * @param processedJson JSON payload that will be passed to the algorithm

@@ -11,6 +11,8 @@ Video DEMO: https://www.youtube.com/watch?v=jKH_b8NVqXg
 ## The complete project documentation is available here:  (Spanish)
 📄 [Project Report ](https://riull.ull.es/xmlui/handle/915/47918 )
 
+📊 [Observability documentation](observability/README.md)
+
 ### Tech Stack
 
 ![Vue 3](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)
@@ -50,6 +52,7 @@ The solution focuses on waste collection planning for a municipal or regional co
 | `back-end/` | Spring Boot REST API, domain model, MongoDB persistence, Swagger, and Docker support. |
 | `front-end/` | Vue 3 + TypeScript application for the user interface and E2E tests. |
 | `algorithm/` | Standalone Java planning engine used by the back-end to execute the optimization logic. |
+| `observability/` | Grafana dashboard and provisioning for the optional observability stack ([documentation](observability/README.md)). |
 | Root `sensor-app/` | Monorepo scripts for Docker, Newman, and end-to-end test orchestration. |
 
 ## Domain Model
@@ -358,14 +361,15 @@ npm start
 
 1. Builds the front-end on the host (`front-end/dist`).
 2. Builds the algorithm image `sensor-app_algorithm:latest`.
-3. Builds and starts MongoDB, the back-end and the front-end (`docker compose --profile full up --build --wait`). Healthchecks make each service wait for the previous one.
+3. Builds and starts MongoDB, the back-end and the front-end (`docker compose --profile full up --build --wait`). Healthchecks make each service wait for the previous one. Observability is **off** unless requested (see [Observability](#observability)).
 4. Checks the full path front-end → back-end → MongoDB through nginx.
 
-Options: `npm start -- --no-open` (do not open the browser), `npm start -- --skip-front-build` (reuse the existing `dist`).
+Options: `npm start -- --no-open` (do not open the browser), `npm start -- --skip-front-build` (reuse the existing `dist`), `npm start -- --observability` (also start Grafana and instrument the back-end; same as `npm run start:observability`).
 
 | Command | Description |
 |---------|-------------|
-| `npm start` | Build and start the whole stack, print the URL. |
+| `npm start` | Build and start the whole stack, print the URL (without observability). |
+| `npm run start:observability` | Same, plus Grafana/OpenTelemetry (`otel-lgtm`) and the agent in the back-end. |
 | `npm run stop` | Stop and remove the containers (MongoDB data is kept in the `mongodb_volume` volume). |
 | `npm run logs` | Follow the logs of all containers. |
 | `npm run status` | Show container status and health. |
@@ -391,8 +395,25 @@ Browser ──► front-end (nginx :80) ──/api/──► back-end (:8080) �
 | Back-end API | `http://localhost:8080/api/v1/` |
 | Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | MongoDB (from Docker host) | `mongodb://localhost:27018/db-application` |
+| Grafana (only with observability) | `http://localhost:3000/d/routewaste-algorithm` |
 
-Host ports can be changed in `.env` with `FRONTEND_PORT`, `BACKEND_PORT` and `MONGO_PORT`.
+Host ports can be changed in `.env` with `FRONTEND_PORT`, `BACKEND_PORT`, `MONGO_PORT` and `GRAFANA_PORT`.
+
+## Observability
+
+RouteWaste can measure how long each algorithm execution takes, phase by phase, with OpenTelemetry and Grafana (`grafana/otel-lgtm`: traces in Tempo, metrics in Prometheus, logs in Loki). It is **opt-in**: `npm start` runs without it.
+
+```bash
+npm run start:observability    # whole stack + Grafana on http://localhost:3000/d/routewaste-algorithm
+```
+
+| Command | Description |
+|---------|-------------|
+| `npm run start:observability` | Start the stack with observability (also `npm start -- --observability` or `OBSERVABILITY=true` in `.env`). |
+| `npm run observability:up` | Start only the observability container (for a back-end run outside Docker). |
+| `npm run observability:down` | Stop it. |
+
+📊 **[Observability documentation](observability/README.md)**: what was built, why, how it works, the metrics and the dashboard, first measurements and how to extend it (e.g. for a RabbitMQ runner).
 
 ## API Test Stack
 
@@ -409,7 +430,7 @@ The Newman and Playwright tests use an isolated MongoDB database and a dedicated
 
 | File | Purpose |
 |------|---------|
-| `.env.example` | Root Docker secret template for `GITHUB_TOKEN`. |
+| `.env.example` | Root Docker secret template for `GITHUB_TOKEN`, host ports and observability options (`OBSERVABILITY`). |
 | `front-end/.env.example` | Front-end API URL template for Vite. |
 
 ## Notes

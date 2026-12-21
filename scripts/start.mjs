@@ -3,8 +3,12 @@
 //   npm start               build everything, start the containers, print (and open) the URL
 //   npm start -- --no-open  same, without opening the browser
 //   npm start -- --skip-front-build   reuse the existing front-end/dist
+//   npm start -- --observability      also start Grafana/otel-lgtm and attach the OpenTelemetry
+//                                     agent to the back-end (same as `npm run start:observability`
+//                                     or OBSERVABILITY=true in .env). Off by default.
 //
 // Stack (docker compose profile "full"): mongodb -> back-end -> front-end (nginx, proxies /api/).
+// With --observability, also profile "observability": otel-lgtm (Grafana + OpenTelemetry).
 // The back-end runs the algorithm image (sensor-app_algorithm:latest) through the host Docker socket.
 
 import { spawnSync } from 'node:child_process';
@@ -16,6 +20,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
 const OPEN_BROWSER = !args.has('--no-open');
 const SKIP_FRONT_BUILD = args.has('--skip-front-build');
+const OTEL_JAVA_AGENT_OPTIONS = '-javaagent:/otel/opentelemetry-javaagent.jar';
 const WAIT_TIMEOUT_SECONDS = 300;
 const PROXY_CHECK_ATTEMPTS = 30;
 const PROXY_CHECK_DELAY_MS = 2000;
@@ -89,6 +94,14 @@ async function main() {
   const frontendPort = process.env.FRONTEND_PORT || '80';
   const backendPort = process.env.BACKEND_PORT || '8080';
   const mongoPort = process.env.MONGO_PORT || '27018';
+  const grafanaPort = process.env.GRAFANA_PORT || '3000';
+  const observability = args.has('--observability')
+    || String(process.env.OBSERVABILITY || '').trim().toLowerCase() === 'true';
+  // The back-end only gets the OpenTelemetry agent when observability is requested.
+  process.env.OTEL_JAVA_AGENT_OPTIONS = observability ? OTEL_JAVA_AGENT_OPTIONS : '';
+  const profiles = observability
+    ? ['--profile', 'full', '--profile', 'observability']
+    : ['--profile', 'full'];
   const frontendUrl = frontendPort === '80' ? 'http://localhost' : `http://localhost:${frontendPort}`;
 
   step('Checking Docker');
@@ -113,14 +126,16 @@ async function main() {
     fail('Algorithm image build failed.');
   }
 
-  step('Building and starting MongoDB, back-end and front-end');
+  step(observability
+    ? 'Building and starting MongoDB, back-end, front-end and observability (Grafana)'
+    : 'Building and starting MongoDB, back-end and front-end (observability off)');
   const upOk = run('docker', [
-    'compose', '--profile', 'full', 'up', '-d', '--build',
+    'compose', ...profiles, 'up', '-d', '--build',
     '--wait', '--wait-timeout', String(WAIT_TIMEOUT_SECONDS),
   ]);
   if (!upOk) {
-    run('docker', ['compose', '--profile', 'full', 'ps']);
-    run('docker', ['compose', '--profile', 'full', 'logs', '--tail', '40', 'back-end']);
+    run('docker', ['compose', ...profiles, 'ps']);
+    run('docker', ['compose', ...profiles, 'logs', '--tail', '40', 'back-end']);
     fail('The stack did not become healthy. See the status and logs above.');
   }
 
@@ -136,6 +151,9 @@ async function main() {
   API:          http://localhost:${backendPort}/api/v1/
   Swagger UI:   http://localhost:${backendPort}/swagger-ui.html
   MongoDB:      mongodb://localhost:${mongoPort}/db-application
+${observability
+    ? `  Grafana:      http://localhost:${grafanaPort}/d/routewaste-algorithm  (algorithm execution times)`
+    : '  Observability: off (npm run start:observability to enable it)'}
 
   Logs:  npm run logs
   Stop:  npm run stop

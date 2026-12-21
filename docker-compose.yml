@@ -47,18 +47,35 @@ services:
     environment:
       - SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/db-application
       - SPRING_PROFILES_ACTIVE=dev,docker
+      # Observability is opt-in. The OpenTelemetry Java agent is only attached when
+      # OTEL_JAVA_AGENT_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar, which
+      # `npm run start:observability` (or OBSERVABILITY=true in .env) sets together with
+      # the "observability" profile. Empty by default: no agent, no telemetry.
+      - JAVA_TOOL_OPTIONS=${OTEL_JAVA_AGENT_OPTIONS:-}
+      - OTEL_SERVICE_NAME=routewaste-back-end
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=docker
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_METRIC_EXPORT_INTERVAL=10000
+      - OTEL_INSTRUMENTATION_MICROMETER_ENABLED=false
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       mongodb:
         condition: service_healthy
+      # Optional: only started with the "observability" profile.
+      otel-lgtm:
+        condition: service_started
+        required: false
     # Readiness = API answering and able to query MongoDB.
+    # Polls every 2s while starting, then every 30s (fewer health-check traces in Grafana).
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/application-overview || exit 1"]
-      interval: 5s
+      interval: 30s
       timeout: 5s
-      retries: 30
-      start_period: 20s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
     profiles: ["back-end", "full"]
 
   # Back-end for Newman / REST API tests (isolated MongoDB database, port 8081 on host)
@@ -108,6 +125,36 @@ services:
     volumes:
       - mongodb_api_test_volume:/data/db
     profiles: ["api-test"]
+  # Observability: Grafana + OpenTelemetry Collector + Tempo (traces) + Prometheus (metrics)
+  # + Loki (logs) in one container. Grafana: http://localhost:3000 (anonymous admin).
+  # Provisions the "RouteWaste - Algorithm execution" dashboard from ./observability/grafana.
+  # Opt-in (profile "observability"): `npm run start:observability` starts it with the stack
+  # and attaches the agent to the back-end; `npm run observability:up` starts it alone
+  # (OTLP on localhost:4317 gRPC / 4318 HTTP, e.g. for a back-end run with mvn).
+  otel-lgtm:
+    image: grafana/otel-lgtm:${OTEL_LGTM_VERSION:-0.44.0}
+    container_name: otel-lgtm
+    restart: unless-stopped
+    ports:
+      - ${GRAFANA_PORT:-3000}:3000
+      - ${OTLP_GRPC_PORT:-4317}:4317
+      - ${OTLP_HTTP_PORT:-4318}:4318
+    environment:
+      # Ingest the OTLP start time of each counter/histogram as a zero sample, so increase()
+      # also counts the first algorithm execution after a back-end (re)start.
+      - PROMETHEUS_EXTRA_ARGS=--enable-feature=created-timestamp-zero-ingestion
+    volumes:
+      - otel_lgtm_volume:/data
+      - ./observability/grafana/provisioning/routewaste-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/routewaste-dashboards.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/routewaste-dashboards:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    profiles: ["observability"]
+
   # Watchtower (opt-in — avoids starting on every compose up)
   watchtower:
     image: containrrr/watchtower
@@ -128,6 +175,7 @@ secrets:
 volumes:
   mongodb_volume: {}
   mongodb_api_test_volume: {}
+  otel_lgtm_volume: {}
 networks:
   default:
     name: fullstack-network

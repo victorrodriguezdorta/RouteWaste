@@ -37,6 +37,12 @@ RUN ln -sf /usr/local/bin/docker /usr/bin/docker
 
 EXPOSE 8080
 
+# OpenTelemetry Java agent (observability). It is only attached when JAVA_TOOL_OPTIONS contains
+# -javaagent:/otel/opentelemetry-javaagent.jar (docker-compose.yml does it for the "back-end" service).
+ARG OTEL_JAVAAGENT_VERSION=2.34.0
+ADD https://repo1.maven.org/maven2/io/opentelemetry/javaagent/opentelemetry-javaagent/${OTEL_JAVAAGENT_VERSION}/opentelemetry-javaagent-${OTEL_JAVAAGENT_VERSION}.jar /otel/opentelemetry-javaagent.jar
+RUN chmod 444 /otel/opentelemetry-javaagent.jar
+
 COPY --from=build /build/target/back-end-0.0.1-SNAPSHOT.jar app.jar
 
 ENTRYPOINT ["java", "-jar", "/app.jar"]

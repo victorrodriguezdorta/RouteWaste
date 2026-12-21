@@ -10,6 +10,7 @@ import es.ull.project.application.repository.VehicleRepository;
 import es.ull.project.application.repository.algorithm.AlgorithmExecutionPayloadSerializer;
 import es.ull.project.application.repository.algorithm.AlgorithmRunner;
 import es.ull.project.application.repository.infrastructureplan.InfrastructurePlanExecutionNotifier;
+import es.ull.project.application.repository.observability.AlgorithmExecutionTelemetry;
 import es.ull.project.application.service.algorithm.CreatePendingInfrastructurePlanService;
 import es.ull.project.application.service.algorithm.ExecuteAlgorithmService;
 import es.ull.project.application.service.algorithm.PersistAlgorithmExecutionResultService;
@@ -145,6 +146,7 @@ public class ServiceConfiguration {
      * @param persistAlgorithmExecutionResultUseCase completes or fails the pending plan
      * @param executionNotifier                      notifies clients of plan state changes
      * @param payloadSerializer                      builds JSON for the algorithm runner
+     * @param algorithmExecutionTelemetry            records traces and metrics of each execution
      * @return configured {@link RunAlgorithmExecutionJobService} instance
      */
     @Bean
@@ -153,13 +155,15 @@ public class ServiceConfiguration {
             RunAlgorithmUseCase runAlgorithmUseCase,
             PersistAlgorithmExecutionResultUseCase persistAlgorithmExecutionResultUseCase,
             InfrastructurePlanExecutionNotifier executionNotifier,
-            AlgorithmExecutionPayloadSerializer payloadSerializer) {
+            AlgorithmExecutionPayloadSerializer payloadSerializer,
+            AlgorithmExecutionTelemetry algorithmExecutionTelemetry) {
         return new RunAlgorithmExecutionJobService(
                 executeAlgorithmUseCase,
                 runAlgorithmUseCase,
                 persistAlgorithmExecutionResultUseCase,
                 executionNotifier,
-                payloadSerializer);
+                payloadSerializer,
+                algorithmExecutionTelemetry);
     }
 
     /**

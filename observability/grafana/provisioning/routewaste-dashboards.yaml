@@ -1,0 +1,14 @@
+# Grafana provisioning for the otel-lgtm container (mounted by docker-compose.yml).
+# Loads every dashboard in observability/grafana/dashboards into the "RouteWaste" folder.
+apiVersion: 1
+
+providers:
+  - name: "RouteWaste"
+    folder: "RouteWaste"
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /otel-lgtm/routewaste-dashboards
+      foldersFromFilesStructure: false

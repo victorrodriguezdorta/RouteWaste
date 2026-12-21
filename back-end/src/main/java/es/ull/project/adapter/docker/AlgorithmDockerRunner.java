@@ -42,6 +42,8 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
     private static final String ERR_NO_JSON_PAYLOAD = "The algorithm process did not return a JSON payload";
     private static final String ERR_DOCKER_COMMAND_FAILED = "Failed to execute the docker command";
     private static final String ERR_DOCKER_INTERRUPTED = "The docker command execution was interrupted";
+    private static final String RUNNER_NAME_DOCKER_COMPOSE = "docker-compose";
+    private static final String RUNNER_NAME_DOCKER_IMAGE = "docker-image";
 
     private final String dockerExecutable;
     private final String projectDirectory;
@@ -87,6 +89,17 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
         this.composeFile = composeFile;
         this.serviceName = serviceName;
         this.dockerImage = dockerImage == null ? "" : dockerImage.trim();
+    }
+
+    /**
+     * Identifies the run mode: {@code docker-image} (pre-built image, Docker stack) or
+     * {@code docker-compose} (local, rebuilds the image before each run).
+     *
+     * @return runner name used in telemetry
+     */
+    @Override
+    public String getRunnerName() {
+        return this.dockerImage.isBlank() ? RUNNER_NAME_DOCKER_COMPOSE : RUNNER_NAME_DOCKER_IMAGE;
     }
 
     /**
