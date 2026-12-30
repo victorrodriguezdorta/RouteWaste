@@ -16,6 +16,13 @@ spring:
       uri: mongodb://localhost:27017/db-application-test
       database: db-application-test
 
+  # Tests do not need a broker: the RabbitMQ runner beans are created, but the listeners do not
+  # connect (no broker in unit tests / CI).
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
 # Minimal logging for tests
 logging:
   level:

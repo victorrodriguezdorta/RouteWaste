@@ -122,6 +122,9 @@ public class InfrastructurePlanWritingConverter implements Converter<Infrastruct
             greedyWeightsDocument.put(MongoFields.GREEDY_WEIGHTS_FILL, greedyWeights.getFillWeight());
             document.put(MongoFields.GREEDY_WEIGHTS, greedyWeightsDocument);
         });
+        plan.getMaxDailyDistanceKilometers().ifPresent(maxDailyDistance ->
+            document.put(MongoFields.MAX_DAILY_DISTANCE_KILOMETERS, maxDailyDistance.getValue())
+        );
         plan.getExecutedAt().ifPresent(executedAt -> 
             document.put(MongoFields.EXECUTED_AT, executedAt.getTimestamp())
         );

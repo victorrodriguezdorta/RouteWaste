@@ -9,6 +9,7 @@ import io.opentelemetry.api.metrics.DoubleHistogram;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.Tracer;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -49,11 +50,11 @@ public class OpenTelemetryAlgorithmExecutionTelemetry implements AlgorithmExecut
 
     private static final String UNIT_SECONDS = "s";
     private static final String EXECUTION_DURATION_DESCRIPTION =
-            "Total duration of an algorithm execution job, from entity resolution to persistence";
+            "Total duration of an algorithm execution, from the acceptance of the request to the stored result";
     private static final String PHASE_DURATION_DESCRIPTION =
-            "Duration of each phase of an algorithm execution job";
+            "Duration of each phase of an algorithm execution";
     private static final String ERROR_OPEN_TELEMETRY_NOT_DEFINED = "OpenTelemetry instance is not defined";
-    private static final String ERROR_RUNNER_NAME_NOT_DEFINED = "Algorithm runner name is not defined";
+    private static final String UNKNOWN_RUNNER_NAME = "unknown";
 
     /**
      * Histogram bucket boundaries in seconds, from a few milliseconds (phases) to minutes (big runs).
@@ -65,20 +66,15 @@ public class OpenTelemetryAlgorithmExecutionTelemetry implements AlgorithmExecut
     private final Tracer tracer;
     private final DoubleHistogram executionDuration;
     private final DoubleHistogram phaseDuration;
-    private final String runnerName;
 
     /**
-     * Creates the telemetry adapter.
+     * Creates the telemetry adapter. The runner of each execution comes from its descriptor.
      *
      * @param openTelemetry OpenTelemetry instance (agent-provided or no-op)
-     * @param runnerName    name of the algorithm runner in use, recorded with every measurement
      */
-    public OpenTelemetryAlgorithmExecutionTelemetry(OpenTelemetry openTelemetry, String runnerName) {
+    public OpenTelemetryAlgorithmExecutionTelemetry(OpenTelemetry openTelemetry) {
         if (openTelemetry == null) {
             throw new IllegalArgumentException(ERROR_OPEN_TELEMETRY_NOT_DEFINED);
-        }
-        if (runnerName == null || runnerName.isBlank()) {
-            throw new IllegalArgumentException(ERROR_RUNNER_NAME_NOT_DEFINED);
         }
         this.tracer = openTelemetry.getTracer(INSTRUMENTATION_SCOPE);
         Meter meter = openTelemetry.getMeter(INSTRUMENTATION_SCOPE);
@@ -92,19 +88,25 @@ public class OpenTelemetryAlgorithmExecutionTelemetry implements AlgorithmExecut
                 .setUnit(UNIT_SECONDS)
                 .setExplicitBucketBoundariesAdvice(DURATION_BUCKETS_SECONDS)
                 .build();
-        this.runnerName = runnerName.trim();
     }
 
     /**
-     * Starts the execution span, makes it current and returns the observation that ends it.
+     * Starts the execution span at the acceptance time, makes it current and returns the
+     * observation that ends it.
      *
-     * @param descriptor size of the problem being solved
+     * @param descriptor plan, runner and size of the problem being solved
+     * @param startedAt  time the execution request was accepted
      * @return observation to close when the execution ends
      */
     @Override
-    public AlgorithmExecutionObservation startExecution(AlgorithmExecutionDescriptor descriptor) {
+    public AlgorithmExecutionObservation startExecution(AlgorithmExecutionDescriptor descriptor, Instant startedAt) {
+        String runnerName = descriptor.runnerName() == null || descriptor.runnerName().isBlank()
+                ? UNKNOWN_RUNNER_NAME
+                : descriptor.runnerName().trim();
+        Instant start = startedAt != null ? startedAt : Instant.now();
         Span span = this.tracer.spanBuilder(EXECUTION_SPAN_NAME)
-                .setAttribute(SPAN_RUNNER, this.runnerName)
+                .setStartTimestamp(start)
+                .setAttribute(SPAN_RUNNER, runnerName)
                 .setAttribute(SPAN_PLAN_ID, String.valueOf(descriptor.planId()))
                 .setAttribute(SPAN_FACILITIES, (long) descriptor.facilityCount())
                 .setAttribute(SPAN_VEHICLES, (long) descriptor.vehicleCount())
@@ -112,6 +114,6 @@ public class OpenTelemetryAlgorithmExecutionTelemetry implements AlgorithmExecut
                 .setAttribute(SPAN_DAYS, (long) descriptor.numberOfDays())
                 .startSpan();
         return new OpenTelemetryAlgorithmExecutionObservation(
-                this.tracer, this.executionDuration, this.phaseDuration, this.runnerName, span);
+                this.tracer, this.executionDuration, this.phaseDuration, runnerName, span, start);
     }
 }

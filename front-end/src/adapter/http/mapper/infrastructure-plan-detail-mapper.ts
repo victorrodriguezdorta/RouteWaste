@@ -97,6 +97,7 @@ export class InfrastructurePlanDetailMapper {
       this.mapCollectionStartTime(data),
       this.extractOptionalNumber(data.averageTransferTimeMinutes),
       this.mapGreedyWeights(data),
+      this.extractOptionalNumber(data.maxDailyDistanceKilometers),
     );
   }
 

@@ -1,5 +1,18 @@
 import { AlgorithmHttpRepository } from '@/adapter/http/repository/algorithm-http-repository';
 import { i18n } from '@/adapter/vuejs/i18n';
+import {
+  defaultDemandPredictionSettings,
+  isDemandPredictionSettingsValid,
+  parseDemandPredictionSettings,
+  toDemandPredictionCommand,
+  type DemandPredictionSettings,
+} from '@/adapter/vuejs/utils/demand-prediction-settings';
+import {
+  DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS,
+  isMaxDailyDistanceValid,
+  readSnapshotNumber,
+  readSnapshotTime,
+} from '@/adapter/vuejs/utils/max-daily-distance';
 import { resolveBackendError, translateBackendMessage } from '@/adapter/vuejs/utils/translate-backend-error';
 import { CreateAlgorithmService } from '@/application/service/algorithm/create-algorithm-service';
 import type { CreateAlgorithmCommand, CreateAlgorithmResult } from '@/application/usecase/algorithm-management/create-algorithm/create-algorithm-use-case';
@@ -64,6 +77,8 @@ export const useAlgorithmStore = defineStore('Algorithm', {
       // Greedy scoring weights used by the algorithm; both must add up to 1.
       distanceWeight: 0.40,
       fillWeight: 0.60,
+      // Kilometres every truck may drive per day (straight-line, return included).
+      maxDailyDistanceKilometers: DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS,
     } as {
       numberOfDays: number;
       averagePickupTimeMinutes: number;
@@ -72,7 +87,14 @@ export const useAlgorithmStore = defineStore('Algorithm', {
       averageTransferTimeMinutes: number;
       distanceWeight: number;
       fillWeight: number;
+      maxDailyDistanceKilometers: number;
     },
+
+    /**
+     * Step 3: optional prediction of the daily demand of the containers from the population
+     * heatmap (Voronoi assignment within a radius) before running the algorithm
+     */
+    demandPrediction: defaultDemandPredictionSettings() as DemandPredictionSettings,
 
     /**
      * Algorithm execution result from the backend
@@ -143,7 +165,9 @@ export const useAlgorithmStore = defineStore('Algorithm', {
         state.extraData.averagePickupTimeMinutes > 0 &&
         timePattern.test(state.extraData.collectionStartTime) &&
         state.extraData.averageTransferTimeMinutes >= 0 &&
-        weightsAreValid
+        weightsAreValid &&
+        isMaxDailyDistanceValid(state.extraData.maxDailyDistanceKilometers) &&
+        isDemandPredictionSettingsValid(state.demandPrediction)
       );
     },
 
@@ -281,6 +305,14 @@ export const useAlgorithmStore = defineStore('Algorithm', {
       };
     },
 
+    setMaxDailyDistanceKilometers(maxDailyDistanceKilometers: number) {
+      // Preserve other extraData fields when updating only the daily distance limit
+      this.extraData = {
+        ...this.extraData,
+        maxDailyDistanceKilometers,
+      };
+    },
+
     /**
      * Execute the algorithm by sending all collected data to the backend
      * 
@@ -321,10 +353,12 @@ export const useAlgorithmStore = defineStore('Algorithm', {
           distanceWeight: this.extraData.distanceWeight,
           fillWeight: this.extraData.fillWeight,
         },
+        maxDailyDistanceKilometers: this.extraData.maxDailyDistanceKilometers,
         maxBudget: {
           amount: this.extraData.maxBudgetAmount,
           currency: 'EUR',
         },
+        demandPrediction: toDemandPredictionCommand(this.demandPrediction),
       };
 
       // Execute the algorithm service
@@ -386,7 +420,9 @@ export const useAlgorithmStore = defineStore('Algorithm', {
         averageTransferTimeMinutes: 10,
         distanceWeight: 0.40,
         fillWeight: 0.60,
+        maxDailyDistanceKilometers: DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS,
       };
+      this.demandPrediction = defaultDemandPredictionSettings();
       this.executionResult = undefined;
     },
 
@@ -408,7 +444,8 @@ export const useAlgorithmStore = defineStore('Algorithm', {
 
     /**
      * Parses execution request JSON and writes facilities, containers, and extra parameters.
-     * Expects the same structure as {@link CreateAlgorithmCommand} serialization.
+     * Accepts the request sent by the front-end (plain numbers and strings) and the snapshot the
+     * back-end stores with the plan (value objects as `{ "value": ... }`, nested greedy weights).
      *
      * @returns true when the payload was applied and passes {@link isFormValid}
      */
@@ -448,44 +485,42 @@ export const useAlgorithmStore = defineStore('Algorithm', {
         ? rawContainers.filter((id): id is string => typeof id === 'string')
         : [];
 
-      const numberOfDays =
-        typeof root.numberOfDays === 'number' && Number.isFinite(root.numberOfDays) && root.numberOfDays > 0
-          ? Math.floor(root.numberOfDays)
-          : 7;
+      const savedNumberOfDays = readSnapshotNumber(root.numberOfDays);
+      const numberOfDays = savedNumberOfDays !== null && savedNumberOfDays > 0 ? Math.floor(savedNumberOfDays) : 7;
+      const savedPickupTime = readSnapshotNumber(root.averagePickupTimeMinutes);
       const averagePickupTimeMinutes =
-        typeof root.averagePickupTimeMinutes === 'number' &&
-        Number.isFinite(root.averagePickupTimeMinutes) &&
-        root.averagePickupTimeMinutes > 0
-          ? Math.floor(root.averagePickupTimeMinutes)
-          : 15;
+        savedPickupTime !== null && savedPickupTime > 0 ? Math.floor(savedPickupTime) : 15;
 
       this.setFacilitiesWithVehicles(facilities);
       this.setSelectedContainers(selectedContainerIds);
       this.setExtraData(numberOfDays, averagePickupTimeMinutes);
 
-      const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-      if (typeof root.collectionStartTime === 'string' && timePattern.test(root.collectionStartTime)) {
-        this.setCollectionStartTime(root.collectionStartTime);
+      const collectionStartTime = readSnapshotTime(root.collectionStartTime);
+      if (collectionStartTime !== null) {
+        this.setCollectionStartTime(collectionStartTime);
       }
 
-      if (
-        typeof root.averageTransferTimeMinutes === 'number' &&
-        Number.isFinite(root.averageTransferTimeMinutes) &&
-        root.averageTransferTimeMinutes >= 0
-      ) {
-        this.setAverageTransferTimeMinutes(Math.floor(root.averageTransferTimeMinutes));
+      const averageTransferTimeMinutes = readSnapshotNumber(root.averageTransferTimeMinutes);
+      if (averageTransferTimeMinutes !== null && averageTransferTimeMinutes >= 0) {
+        this.setAverageTransferTimeMinutes(Math.floor(averageTransferTimeMinutes));
       }
 
-      const distanceWeight = root.distanceWeight;
-      const fillWeight = root.fillWeight;
-      if (
-        typeof distanceWeight === 'number' &&
-        Number.isFinite(distanceWeight) &&
-        typeof fillWeight === 'number' &&
-        Number.isFinite(fillWeight)
-      ) {
+      const savedWeights =
+        root.greedyWeights && typeof root.greedyWeights === 'object'
+          ? (root.greedyWeights as Record<string, unknown>)
+          : root;
+      const distanceWeight = readSnapshotNumber(savedWeights.distanceWeight);
+      const fillWeight = readSnapshotNumber(savedWeights.fillWeight);
+      if (distanceWeight !== null && fillWeight !== null) {
         this.setGreedyWeights(distanceWeight, fillWeight);
       }
+
+      const maxDailyDistanceKilometers = readSnapshotNumber(root.maxDailyDistanceKilometers);
+      this.setMaxDailyDistanceKilometers(
+        maxDailyDistanceKilometers !== null && isMaxDailyDistanceValid(maxDailyDistanceKilometers)
+          ? maxDailyDistanceKilometers
+          : DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS,
+      );
 
       const maxBudget = root.maxBudget;
       if (maxBudget && typeof maxBudget === 'object') {
@@ -494,6 +529,8 @@ export const useAlgorithmStore = defineStore('Algorithm', {
           this.setMaxBudgetAmount(amount);
         }
       }
+
+      this.demandPrediction = parseDemandPredictionSettings(root.demandPrediction);
 
       return this.isFormValid;
     },

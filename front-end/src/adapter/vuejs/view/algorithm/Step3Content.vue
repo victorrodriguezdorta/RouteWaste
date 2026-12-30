@@ -69,8 +69,8 @@
         </small>
       </div>
 
-      <!-- Collection Start Time and Average Transfer Time -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px;">
+      <!-- Collection Start Time, Average Transfer Time and Maximum Daily Distance -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; margin-bottom: 32px;">
         <!-- Collection Start Time -->
         <div>
           <label class="text-body2 font-weight-bold d-block mb-2">
@@ -109,6 +109,34 @@
           />
           <small v-if="averageTransferTime < 0" class="text-error">
             {{ t('algorithm.execute.step3.averageTransferTimeError') }}
+          </small>
+        </div>
+
+        <!-- Maximum Daily Distance per truck -->
+        <div>
+          <label class="text-body2 font-weight-bold d-block mb-2">
+            {{ t('algorithm.execute.step3.maxDailyDistance') }}
+            <span class="text-error">*</span>
+          </label>
+          <v-text-field
+            v-model.number="maxDailyDistance"
+            type="number"
+            :placeholder="t('algorithm.execute.step3.maxDailyDistancePlaceholder')"
+            :min="MAX_DAILY_DISTANCE_INPUT_MIN_KILOMETERS"
+            :max="MAX_DAILY_DISTANCE_MAX_KILOMETERS"
+            :step="MAX_DAILY_DISTANCE_INPUT_STEP_KILOMETERS"
+            :suffix="t('algorithm.execute.step3.maxDailyDistanceUnit')"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+            :error="!isMaxDailyDistanceKilometersValid"
+            data-testid="max-daily-distance"
+          />
+          <small v-if="!isMaxDailyDistanceKilometersValid" class="text-error">
+            {{ t('algorithm.execute.step3.maxDailyDistanceError', { max: MAX_DAILY_DISTANCE_MAX_KILOMETERS }) }}
+          </small>
+          <small v-else class="text-medium-emphasis">
+            {{ t('algorithm.execute.step3.maxDailyDistanceHint') }}
           </small>
         </div>
       </div>
@@ -158,6 +186,99 @@
           {{ t('algorithm.execute.step3.greedyWeightsHint') }}
         </small>
       </div>
+
+      <!-- Daily demand prediction from the population heatmap -->
+      <v-card variant="outlined" class="mb-8" data-testid="demand-prediction-card">
+        <v-card-text>
+          <v-checkbox
+            v-model="demandPrediction.enabled"
+            :label="t('algorithm.execute.step3.demandPrediction.enable')"
+            color="primary"
+            density="compact"
+            hide-details
+            data-testid="demand-prediction-enabled"
+          />
+          <p class="text-caption text-medium-emphasis mb-0">
+            {{ t('algorithm.execute.step3.demandPrediction.hint') }}
+          </p>
+          <v-expand-transition>
+            <div v-if="demandPrediction.enabled" class="mt-4">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px;">
+                <div>
+                  <label class="text-body2 font-weight-bold d-block mb-2">
+                    {{ t('algorithm.execute.step3.demandPrediction.radius') }}
+                    <span class="text-error">*</span>
+                  </label>
+                  <v-text-field
+                    v-model.number="demandPrediction.radiusMeters"
+                    type="number"
+                    :min="DEMAND_RADIUS_MIN_METERS"
+                    :max="DEMAND_RADIUS_MAX_METERS"
+                    suffix="m"
+                    variant="outlined"
+                    density="compact"
+                    hide-details="auto"
+                    :error="!isDemandRadiusValid(demandPrediction.radiusMeters)"
+                    data-testid="demand-prediction-radius"
+                  />
+                  <small v-if="!isDemandRadiusValid(demandPrediction.radiusMeters)" class="text-error">
+                    {{ t('algorithm.execute.step3.demandPrediction.radiusError') }}
+                  </small>
+                  <small v-else class="text-medium-emphasis">
+                    {{ t('algorithm.execute.step3.demandPrediction.radiusHint') }}
+                  </small>
+                </div>
+                <div>
+                  <label class="text-body2 font-weight-bold d-block mb-2">
+                    {{ t('algorithm.execute.step3.demandPrediction.subdivisions') }}
+                  </label>
+                  <v-text-field
+                    v-model.number="demandPrediction.cellSubdivisions"
+                    type="number"
+                    :min="DEMAND_CELL_SUBDIVISIONS_MIN"
+                    :max="DEMAND_CELL_SUBDIVISIONS_MAX"
+                    step="1"
+                    variant="outlined"
+                    density="compact"
+                    hide-details="auto"
+                    :error="!isDemandCellSubdivisionsValid(demandPrediction.cellSubdivisions)"
+                  />
+                  <small v-if="!isDemandCellSubdivisionsValid(demandPrediction.cellSubdivisions)" class="text-error">
+                    {{ t('algorithm.execute.step3.demandPrediction.subdivisionsError') }}
+                  </small>
+                  <small v-else class="text-medium-emphasis">
+                    {{ t('algorithm.execute.step3.demandPrediction.subdivisionsHint') }}
+                  </small>
+                </div>
+                <div>
+                  <label class="text-body2 font-weight-bold d-block mb-2">
+                    {{ t('algorithm.execute.step3.demandPrediction.rate') }}
+                  </label>
+                  <v-text-field
+                    v-model.number="demandPrediction.litersPerInhabitantPerDay"
+                    type="number"
+                    :min="DEMAND_RATE_MIN"
+                    :max="DEMAND_RATE_MAX"
+                    step="0.1"
+                    :suffix="t('algorithm.execute.step3.demandPrediction.rateUnit')"
+                    variant="outlined"
+                    density="compact"
+                    hide-details="auto"
+                    :error="!isDemandRateValid(demandPrediction.litersPerInhabitantPerDay)"
+                    data-testid="demand-prediction-rate"
+                  />
+                  <small v-if="!isDemandRateValid(demandPrediction.litersPerInhabitantPerDay)" class="text-error">
+                    {{ t('algorithm.execute.step3.demandPrediction.rateError') }}
+                  </small>
+                  <small v-else class="text-medium-emphasis">
+                    {{ t('algorithm.execute.step3.demandPrediction.rateHint', { rate: DEFAULT_LITERS_PER_INHABITANT_PER_DAY }) }}
+                  </small>
+                </div>
+              </div>
+            </div>
+          </v-expand-transition>
+        </v-card-text>
+      </v-card>
 
       <!-- Summary Section -->
       <div class="mt-6 pt-4 border-t">
@@ -213,9 +334,23 @@
                 <strong>{{ t('algorithm.execute.step3.averageTransferTime') }}:</strong> {{ averageTransferTime }}
               </p>
               <p>
+                <strong>{{ t('algorithm.execute.step3.maxDailyDistance') }}:</strong>
+                {{ maxDailyDistance }} {{ t('algorithm.execute.step3.maxDailyDistanceUnit') }}
+              </p>
+              <p>
                 <strong>{{ t('algorithm.execute.step3.greedyWeights') }}:</strong>
                 {{ t('algorithm.execute.step3.distanceWeight') }} {{ distanceWeight }} /
                 {{ t('algorithm.execute.step3.fillWeight') }} {{ fillWeight }}
+              </p>
+              <p>
+                <strong>{{ t('algorithm.execute.step3.demandPrediction.summaryLabel') }}:</strong>
+                {{ demandPrediction.enabled
+                  ? t('algorithm.execute.step3.demandPrediction.summaryEnabled', {
+                    radius: demandPrediction.radiusMeters,
+                    subdivisions: demandPrediction.cellSubdivisions,
+                    rate: demandPrediction.litersPerInhabitantPerDay,
+                  })
+                  : t('algorithm.execute.step3.demandPrediction.summaryDisabled') }}
               </p>
             </div>
           </v-card-text>
@@ -229,6 +364,23 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlgorithmExecution } from '@/adapter/vuejs/composables/use-algorithm-execution';
+import {
+  DEMAND_CELL_SUBDIVISIONS_MAX,
+  DEMAND_CELL_SUBDIVISIONS_MIN,
+  DEMAND_RADIUS_MAX_METERS,
+  DEMAND_RADIUS_MIN_METERS,
+  DEMAND_RATE_MAX,
+  DEMAND_RATE_MIN,
+  DEFAULT_LITERS_PER_INHABITANT_PER_DAY,
+  isDemandCellSubdivisionsValid,
+  isDemandRadiusValid,
+  isDemandRateValid,
+} from '@/adapter/vuejs/utils/demand-prediction-settings';
+import {
+  MAX_DAILY_DISTANCE_INPUT_MIN_KILOMETERS,
+  MAX_DAILY_DISTANCE_INPUT_STEP_KILOMETERS,
+  MAX_DAILY_DISTANCE_MAX_KILOMETERS,
+} from '@/adapter/vuejs/utils/max-daily-distance';
 
 const { t } = useI18n();
 
@@ -246,10 +398,12 @@ const {
   maxBudgetAmountRef,
   collectionStartTimeRef,
   averageTransferTimeMinutesRef,
+  maxDailyDistanceKilometersRef,
   distanceWeightRef,
   fillWeightRef,
   isCollectionStartTimeValid,
   areGreedyWeightsValid,
+  isMaxDailyDistanceKilometersValid,
 
   // Store reference
   algorithmStore,
@@ -291,6 +445,13 @@ const averageTransferTime = computed({
   }
 });
 
+const maxDailyDistance = computed({
+  get: () => maxDailyDistanceKilometersRef.value,
+  set: (value: number) => {
+    maxDailyDistanceKilometersRef.value = value;
+  }
+});
+
 const distanceWeight = computed({
   get: () => distanceWeightRef.value,
   set: (value: number) => {
@@ -305,6 +466,7 @@ const fillWeight = computed({
   }
 });
 
+const demandPrediction = computed(() => algorithmStore.demandPrediction);
 const facilitiesWithVehicles = computed(() => algorithmStore.facilitiesWithVehicles);
 const containersSelected = computed(() => algorithmStore.selectedContainerIds);
 const totalVehicles = computed(() => totalSelectedVehicles);

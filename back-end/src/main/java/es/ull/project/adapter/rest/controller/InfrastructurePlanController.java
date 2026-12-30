@@ -3,14 +3,17 @@ package es.ull.project.adapter.rest.controller;
 import es.ull.project.adapter.mongodb.MongoFields;
 import es.ull.project.adapter.mongodb.mapper.InfrastructurePlanFieldMapper;
 import es.ull.project.adapter.rest.mapper.DailyPlanResponseMapper;
+import es.ull.project.adapter.rest.mapper.DemandPredictionResponseMapper;
 import es.ull.project.adapter.rest.mapper.InfrastructurePlanListResponseMapper;
 import es.ull.project.adapter.rest.mapper.InfrastructurePlanResponseMapper;
 import es.ull.project.adapter.rest.response.dailyplan.DailyPlanResponseBody;
+import es.ull.project.adapter.rest.response.demand.DemandPredictionResponseBody;
 import es.ull.project.adapter.rest.response.infrastructureplan.InfrastructurePlanListResponseBody;
 import es.ull.project.adapter.rest.response.infrastructureplan.InfrastructurePlanPageResponseBody;
 import es.ull.project.adapter.rest.response.infrastructureplan.InfrastructurePlanResponseBody;
 import es.ull.project.adapter.rest.sse.InfrastructurePlanExecutionEventPublisher;
 import es.ull.project.application.usecase.dailyplan.ReadDailyPlanUseCase;
+import es.ull.project.application.usecase.demand.ReadDemandPredictionUseCase;
 import es.ull.project.application.usecase.infrastructureplan.DeleteInfrastructurePlanUseCase;
 import es.ull.project.application.usecase.infrastructureplan.ReadInfrastructurePlanUseCase;
 import es.ull.project.domain.entity.DailyPlan;
@@ -70,6 +73,9 @@ public class InfrastructurePlanController {
 
     @Autowired
     private DeleteInfrastructurePlanUseCase deleteInfrastructurePlanUseCase;
+
+    @Autowired
+    private ReadDemandPredictionUseCase readDemandPredictionUseCase;
 
     @Autowired
     private InfrastructurePlanExecutionEventPublisher executionEventPublisher;
@@ -204,6 +210,38 @@ public class InfrastructurePlanController {
         } catch (IllegalArgumentException e) {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
+    }
+
+    /**
+     * GET /infrastructure-plans/{id}/demand-prediction
+     *
+     * @param id the string representation of the infrastructure plan UUID
+     * @return a 200 OK response with the daily demand prediction of the plan, 404 if the plan was
+     *         executed without one (or does not exist), or 400 if the ID format is invalid
+     */
+    @Operation(summary = "Get the daily demand prediction of an infrastructure plan",
+            description = "Returns the daily demand predicted from the population grid for the containers of the "
+                    + "plan before its algorithm execution: Voronoi regions, grid cells and the demand of every "
+                    + "container before and after the prediction")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Demand prediction found",
+                    content = @Content(schema = @Schema(implementation = DemandPredictionResponseBody.class))),
+            @ApiResponse(responseCode = "404", description = "The plan has no demand prediction"),
+            @ApiResponse(responseCode = "400", description = "Invalid ID format")
+    })
+    @GetMapping("/{id}/demand-prediction")
+    public ResponseEntity<DemandPredictionResponseBody> getDemandPrediction(
+            @Parameter(description = "Infrastructure plan UUID") @PathVariable String id) {
+        UUID planId;
+        try {
+            planId = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+        }
+        return this.readDemandPredictionUseCase.findByInfrastructurePlanId(planId)
+                .map(prediction -> new ResponseEntity<>(
+                        DemandPredictionResponseMapper.toResponseBody(prediction), HttpStatus.OK))
+                .orElseGet(() -> new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
     /**

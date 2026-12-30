@@ -1,0 +1,359 @@
+asyncapi: 3.0.0
+info:
+  title: RouteWaste algorithm messaging
+  version: 1.0.0
+  description: |
+    Contract between the RouteWaste back-end and the algorithm workers. The back-end publishes
+    planning problems to `algorithm.requests`; workers solve them and publish `started`, then
+    `completed` (solution JSON) or `failed` (error text) to `algorithm.results`.
+
+    **Single source of truth.** The back-end (`RabbitMqAlgorithmTopology`) and the worker
+    (`AlgorithmQueueTopology`) keep their own constants, and the contract tests of both modules
+    (`MessagingContractTests` / `MessagingContractTest`) check them against this document. Change
+    this file first; the tests then point at every constant that has to follow.
+
+    **Versioning.** The major number of `info.version` is the contract version sent in the
+    `routewaste-contract-version` header of every message. A worker rejects requests whose
+    version it does not support (it publishes `algorithm.failed`), and the back-end fails the
+    plan of a result with an unsupported version. Backwards-compatible changes (new optional
+    fields or headers) keep the major version; anything else increases it.
+
+    **Delivery guarantees.** Messages are persistent and published with publisher confirms. A
+    worker acknowledges a request only after its result is confirmed by the broker, so delivery
+    is at-least-once and the back-end applies results idempotently. Quorum queues dead-letter a
+    message after `x-delivery-limit` deliveries.
+  contact:
+    name: RouteWaste (TFG, Universidad de La Laguna)
+  tags:
+    - name: algorithm
+    - name: rabbitmq
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: 'rabbitmq:5672'
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: RabbitMQ broker of the Docker stack (`localhost:5672` from the host).
+
+channels:
+  algorithmRequest:
+    address: algorithm.request
+    title: Algorithm requests
+    description: Planning problems waiting for a worker.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      algorithmRequest:
+        $ref: '#/components/messages/algorithmRequest'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.algorithm
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: algorithm.requests
+      arguments:
+        x-queue-type: quorum
+        x-delivery-limit: 3
+        x-dead-letter-exchange: routewaste.algorithm.dlx
+        x-dead-letter-routing-key: algorithm.request.dead
+
+  algorithmResult:
+    address: algorithm.result
+    title: Algorithm results
+    description: Events published by the workers for each request.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      algorithmStarted:
+        $ref: '#/components/messages/algorithmStarted'
+      algorithmCompleted:
+        $ref: '#/components/messages/algorithmCompleted'
+      algorithmFailed:
+        $ref: '#/components/messages/algorithmFailed'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.algorithm
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: algorithm.results
+      arguments:
+        x-queue-type: quorum
+        x-delivery-limit: 5
+        x-dead-letter-exchange: routewaste.algorithm.dlx
+        x-dead-letter-routing-key: algorithm.result.dead
+
+  algorithmRequestDeadLetter:
+    address: algorithm.request.dead
+    title: Dead-lettered requests
+    description: Requests that no worker could finish after the delivery limit (worker crashes, out of memory).
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      algorithmRequest:
+        $ref: '#/components/messages/algorithmRequest'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.algorithm.dlx
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: algorithm.requests.dead-letter
+      arguments:
+        x-queue-type: quorum
+
+  algorithmResultDeadLetter:
+    address: algorithm.result.dead
+    title: Dead-lettered results
+    description: Results the back-end could not store after the delivery limit.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      algorithmStarted:
+        $ref: '#/components/messages/algorithmStarted'
+      algorithmCompleted:
+        $ref: '#/components/messages/algorithmCompleted'
+      algorithmFailed:
+        $ref: '#/components/messages/algorithmFailed'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.algorithm.dlx
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: algorithm.results.dead-letter
+      arguments:
+        x-queue-type: quorum
+
+operations:
+  publishAlgorithmRequest:
+    action: send
+    title: Back-end publishes a request
+    summary: RabbitMqAlgorithmExecutionDispatcher, after storing the plan as QUEUED.
+    channel:
+      $ref: '#/channels/algorithmRequest'
+    bindings:
+      amqp:
+        deliveryMode: 2
+        mandatory: false
+        bindingVersion: 0.3.0
+  consumeAlgorithmRequest:
+    action: receive
+    title: Worker solves a request
+    summary: AlgorithmWorker (prefetch 1, manual ack after the result is confirmed).
+    channel:
+      $ref: '#/channels/algorithmRequest'
+    bindings:
+      amqp:
+        ack: true
+        bindingVersion: 0.3.0
+  publishAlgorithmResult:
+    action: send
+    title: Worker publishes started and completed / failed
+    channel:
+      $ref: '#/channels/algorithmResult'
+    bindings:
+      amqp:
+        deliveryMode: 2
+        mandatory: false
+        bindingVersion: 0.3.0
+  consumeAlgorithmResult:
+    action: receive
+    title: Back-end applies a result
+    summary: RabbitMqAlgorithmResultListener (concurrency 1, keeps started before completed).
+    channel:
+      $ref: '#/channels/algorithmResult'
+    bindings:
+      amqp:
+        ack: true
+        bindingVersion: 0.3.0
+  consumeDeadLetteredRequest:
+    action: receive
+    title: Back-end fails the plan of a dead-lettered request
+    channel:
+      $ref: '#/channels/algorithmRequestDeadLetter'
+  consumeDeadLetteredResult:
+    action: receive
+    title: Back-end fails the plan of a dead-lettered result
+    channel:
+      $ref: '#/channels/algorithmResultDeadLetter'
+
+components:
+  messages:
+    algorithmRequest:
+      name: algorithm.request
+      title: Planning problem
+      contentType: application/json
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/requestHeaders'
+      payload:
+        $ref: './schemas/algorithm-request.schema.json'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: algorithm.request
+          bindingVersion: 0.3.0
+      examples:
+        - name: request
+          summary: Headers of a request; the body is in examples/algorithm-request.example.json.
+          headers:
+            routewaste-contract-version: 1
+            routewaste-plan-id: 0b7c8f62-2d0f-4f43-9d3a-5f1f2c3d4e5f
+            routewaste-runner: rabbitmq
+            routewaste-facilities: 2
+            routewaste-vehicles: 2
+            routewaste-containers: 3
+            routewaste-days: 2
+            routewaste-accepted-at: 1798538944460466
+            routewaste-dispatched-at: 1798538944512000
+
+    algorithmStarted:
+      name: algorithm.started
+      title: A worker picked the request up
+      contentType: text/plain
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/resultHeaders'
+      payload:
+        description: Empty body.
+        type: string
+        maxLength: 0
+      bindings:
+        amqp:
+          messageType: algorithm.started
+          bindingVersion: 0.3.0
+
+    algorithmCompleted:
+      name: algorithm.completed
+      title: Problem solved
+      contentType: application/json
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/resultHeaders'
+      payload:
+        $ref: './schemas/algorithm-solution.schema.json'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: algorithm.completed
+          bindingVersion: 0.3.0
+
+    algorithmFailed:
+      name: algorithm.failed
+      title: Problem not solved
+      description: >-
+        The algorithm threw an error, exceeded the worker time limit, or the request used an
+        unsupported contract version. The body is shown to the user as the failure reason.
+      contentType: text/plain
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/resultHeaders'
+      payload:
+        type: string
+        maxLength: 1000
+        examples:
+          - 'Algorithm execution failed: the time limit of 600 seconds was exceeded'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: algorithm.failed
+          bindingVersion: 0.3.0
+
+  correlationIds:
+    planId:
+      description: The AMQP correlation_id property is the id of the infrastructure plan (also in routewaste-plan-id).
+      location: '$message.header#/routewaste-plan-id'
+
+  schemas:
+    epochMicros:
+      description: Instant in microseconds since the Unix epoch.
+      type: integer
+      minimum: 0
+
+    requestHeaders:
+      type: object
+      required:
+        - routewaste-contract-version
+        - routewaste-plan-id
+      properties:
+        routewaste-contract-version:
+          description: Major version of this contract.
+          type: integer
+          const: 1
+        routewaste-plan-id:
+          type: string
+          format: uuid
+        routewaste-runner:
+          description: Runner that dispatched the execution (rabbitmq).
+          type: string
+        routewaste-facilities:
+          type: integer
+          minimum: 0
+        routewaste-vehicles:
+          type: integer
+          minimum: 0
+        routewaste-containers:
+          type: integer
+          minimum: 0
+        routewaste-days:
+          type: integer
+          minimum: 0
+        routewaste-accepted-at:
+          $ref: '#/components/schemas/epochMicros'
+        routewaste-entities-resolved-at:
+          $ref: '#/components/schemas/epochMicros'
+        routewaste-payload-serialized-at:
+          $ref: '#/components/schemas/epochMicros'
+        routewaste-dispatched-at:
+          $ref: '#/components/schemas/epochMicros'
+        routewaste-demand-requested-at:
+          description: >-
+            Only when the execution predicted the daily demand of its containers first
+            (contract/demand-asyncapi.yaml): time the prediction was requested.
+          $ref: '#/components/schemas/epochMicros'
+        traceparent:
+          description: W3C trace context, added by the OpenTelemetry Java agent when it is attached.
+          type: string
+
+    resultHeaders:
+      description: >-
+        The worker copies every request header except the broker ones (x-*), so the back-end
+        needs no state while it waits, and adds its own.
+      allOf:
+        - $ref: '#/components/schemas/requestHeaders'
+        - type: object
+          properties:
+            routewaste-worker:
+              description: Worker that processed the request (container host name).
+              type: string
+            routewaste-algorithm-started-at:
+              $ref: '#/components/schemas/epochMicros'
+            routewaste-algorithm-finished-at:
+              $ref: '#/components/schemas/epochMicros'

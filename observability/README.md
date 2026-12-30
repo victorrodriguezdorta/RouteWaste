@@ -33,21 +33,22 @@ This document explains the observability added to RouteWaste: **what** was built
 5. [Opt-in Design](#opt-in-design)
 6. [Automatic Instrumentation (Java Agent)](#automatic-instrumentation-java-agent)
 7. [Algorithm Execution Telemetry](#algorithm-execution-telemetry)
-8. [Timings Reported by the Algorithm](#timings-reported-by-the-algorithm)
-9. [How to Read the Execution Time](#how-to-read-the-execution-time)
-10. [Grafana Dashboard](#grafana-dashboard)
-11. [Design Decisions and Pitfalls](#design-decisions-and-pitfalls)
-12. [First Measurements](#first-measurements)
-13. [Load Test (Baseline of the `docker-image` Runner)](#load-test-baseline-of-the-docker-image-runner)
-14. [Back-end Outside Docker](#back-end-outside-docker)
-15. [Tests](#tests)
-16. [Files Added and Changed](#files-added-and-changed)
-17. [Extending It](#extending-it)
-18. [Troubleshooting](#troubleshooting)
+8. [Worker Telemetry](#worker-telemetry)
+9. [Timings Reported by the Algorithm](#timings-reported-by-the-algorithm)
+10. [How to Read the Execution Time](#how-to-read-the-execution-time)
+11. [Grafana Dashboard](#grafana-dashboard)
+12. [Design Decisions and Pitfalls](#design-decisions-and-pitfalls)
+13. [First Measurements](#first-measurements)
+14. [Load Test (Baseline of the `docker-image` Runner)](#load-test-baseline-of-the-docker-image-runner)
+15. [Back-end Outside Docker](#back-end-outside-docker)
+16. [Tests](#tests)
+17. [Files Added and Changed](#files-added-and-changed)
+18. [Extending It](#extending-it)
+19. [Troubleshooting](#troubleshooting)
 
 ## Why Observability
 
-The back-end currently runs the planning algorithm with a simple approach: for every execution it launches a short-lived Docker container (`docker run -i sensor-app_algorithm:latest`), sends the problem as JSON through stdin and reads the solution from stdout. In the future this communication is expected to move to a message broker (RabbitMQ) with a long-running algorithm worker.
+The back-end first ran the planning algorithm with a simple approach: for every execution it launched a short-lived Docker container (`docker run -i sensor-app_algorithm:latest`), sent the problem as JSON through stdin and read the solution from stdout. Since 2026-12-21 the default runner is **RabbitMQ** with long-lived algorithm workers (see [Runners](#runners)); the Docker runner is kept, only when explicitly requested, to compare both.
 
 Before changing the architecture we need **numbers** to answer questions such as:
 
@@ -182,7 +183,7 @@ Other details of the design:
 
 ## Automatic Instrumentation (Java Agent)
 
-The [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/) (version `2.34.0`, downloaded in [`back-end/Dockerfile`](../back-end/Dockerfile)) is a JAR loaded with `-javaagent`. When the JVM starts, it modifies the bytecode of well-known libraries to produce telemetry **without changing the application code**.
+The [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/) (version `2.34.0`, downloaded in [`back-end/Dockerfile`](../back-end/Dockerfile) and [`algorithm/Dockerfile`](../algorithm/Dockerfile)) is a JAR loaded with `-javaagent`. It is attached to the back-end and to the algorithm workers (see [Worker Telemetry](#worker-telemetry)). When the JVM starts, it modifies the bytecode of well-known libraries to produce telemetry **without changing the application code**.
 
 What it captures in RouteWaste:
 
@@ -190,13 +191,13 @@ What it captures in RouteWaste:
 |------|--------------------|
 | Spring MVC (REST API) | A span per HTTP request (`POST /api/v1/algorithms/execute`…) and the metric `http_server_request_duration_seconds` by route, method and status. |
 | MongoDB driver | A span per database command (`find`, `update`, `insert`…), child of the operation that issued it. |
-| `@Async` executor | Propagates the trace context to the asynchronous algorithm job, so the job appears **in the same trace** as the HTTP request that started it. |
+| Executors and RabbitMQ (Spring AMQP) | Propagate the trace context: the `traceparent` header travels with the request message, the worker copies it into its results, and the result listener continues the trace, so an execution appears **in the same trace** as the HTTP request that started it (also with the Docker runner, through its thread pool). |
 | Logback | Sends every log line to Loki with `trace_id` and `span_id`, so Grafana can jump from a trace to its logs and back. |
 | JVM | Memory, GC, threads, CPU, class loading (`jvm_*` metrics). |
 
-**Why an agent and not a library.** Spring Boot could also be instrumented with Micrometer + OpenTelemetry starters, but that needs several dependencies, configuration for MongoDB and `@Async` propagation, and an extra appender for logs. The agent gives all of it with zero code, is the standard OpenTelemetry approach for Java, and will also instrument the RabbitMQ client automatically when that runner is added. Its only cost is a slightly longer startup, which is why it is opt-in.
+**Why an agent and not a library.** Spring Boot could also be instrumented with Micrometer + OpenTelemetry starters, but that needs several dependencies, configuration for MongoDB, executor and RabbitMQ propagation, and an extra appender for logs. The agent gives all of it with zero code, is the standard OpenTelemetry approach for Java, and also instruments the RabbitMQ client (publish and consume spans). Its only cost is a slightly longer startup, which is why it is opt-in.
 
-Agent configuration (environment variables of the `back-end` service):
+Agent configuration (environment variables of the `back-end` service; the `algorithm-worker` service uses the same ones with `OTEL_SERVICE_NAME=routewaste-algorithm-worker`):
 
 | Variable | Value | Meaning |
 |----------|-------|---------|
@@ -213,7 +214,7 @@ Agent configuration (environment variables of the `back-end` service):
 The agent knows about HTTP and MongoDB, but it does not know what an "algorithm execution" is or which steps it has. That knowledge is added explicitly in the back-end, following the same **hexagonal architecture** as the rest of the project: the application layer defines what it needs (a port) and an adapter implements it with OpenTelemetry.
 
 ```
-application/service/algorithm/RunAlgorithmExecutionJobService      (uses the port)
+application/service/algorithm/CompleteAlgorithmExecutionService    (uses the port when an execution ends)
         │
         ▼
 application/repository/observability/AlgorithmExecutionTelemetry   (output port, no OpenTelemetry imports)
@@ -222,51 +223,60 @@ application/repository/observability/AlgorithmExecutionTelemetry   (output port,
 adapter/observability/OpenTelemetryAlgorithmExecutionTelemetry     (OpenTelemetry API)
         ▲
         │ @Bean
-configuration/ObservabilityConfiguration                           (GlobalOpenTelemetry + runner name)
+configuration/ObservabilityConfiguration                           (GlobalOpenTelemetry)
 ```
 
 | Class | Layer | Responsibility |
 |-------|-------|----------------|
-| `AlgorithmExecutionTelemetry` | application (port) | `startExecution(descriptor)` → returns an observation. |
-| `AlgorithmExecutionObservation` | application (port) | `observePhase(phase, operation)`, `recordReportedPhase(phase, duration)`, `markFailed(cause)`, `close()`. It is `AutoCloseable`, so it is used with try-with-resources. |
-| `AlgorithmExecutionDescriptor` | application | Problem size: plan id, facilities, vehicles, containers, days. |
+| `AlgorithmExecutionTelemetry` | application (port) | `startExecution(descriptor, startedAt)` → returns an observation whose span and total duration start at `startedAt` (the acceptance of the request). |
+| `AlgorithmExecutionObservation` | application (port) | `observePhase(phase, operation)`, `recordPhase(phase, start, end)` (a phase measured earlier, from its timestamps), `recordReportedPhase(phase, duration)`, `markFailed(cause)`, `close()`. It is `AutoCloseable`, so it is used with try-with-resources. |
+| `AlgorithmExecutionDescriptor` | application | Plan id, runner name and problem size (facilities, vehicles, containers, days). |
+| `AlgorithmExecutionTimeline` / `AlgorithmExecutionTicket` | application (use case) | Milestones of an execution (accepted, entities resolved, payload serialized, dispatched, algorithm started/finished) and the descriptor. The ticket travels with the execution (as RabbitMQ headers, or in memory with the Docker runner). |
 | `AlgorithmExecutionPhase` | application | Enum with every measured phase (see below). |
 | `OpenTelemetryAlgorithmExecutionTelemetry` | adapter | Creates the tracer, the two histograms and the execution span. |
 | `OpenTelemetryAlgorithmExecutionObservation` | adapter | Creates the phase spans, records durations and outcome, ends the spans. |
-| `ObservabilityConfiguration` | configuration | Exposes `GlobalOpenTelemetry.get()` (the instance installed by the agent, or a no-op) and builds the adapter with the runner name. |
-| `AlgorithmRunner.getRunnerName()` | application (port) | Identifies how the algorithm is run. `AlgorithmDockerRunner` returns `docker-image` (Docker stack) or `docker-compose` (local). |
+| `ObservabilityConfiguration` | configuration | Exposes `GlobalOpenTelemetry.get()` (the instance installed by the agent, or a no-op) and builds the adapter. |
+| `AlgorithmExecutionDispatcher.getRunnerName()` | application (port) | Identifies how the algorithm is run: `rabbitmq` (workers), `docker-image` (Docker runner in the Docker stack) or `docker-compose` (Docker runner, back-end run locally). It is stored in the descriptor when the request is accepted. |
 
 **Why a port.** The application code does not depend on OpenTelemetry, so it is unit-testable and the telemetry technology can change without touching the business logic. It also keeps Sheriff's `JAVA_HEXAGONAL` rules happy.
 
-### How the job is instrumented
+### How an execution is instrumented
 
-`RunAlgorithmExecutionJobService.run()` wraps the existing pipeline. Simplified:
+With RabbitMQ an execution is split between processes and threads: the HTTP request (`StartAlgorithmExecutionService`), a worker, and the result listener (`CompleteAlgorithmExecutionService`). Keeping a span open across them is not possible (the back-end may even restart in between), so each step **writes down when it happened** in an `AlgorithmExecutionTimeline`, and the whole execution is recorded at once when the result arrives:
+
+1. `StartAlgorithmExecutionService` (request thread) notes `acceptedAt`, `entitiesResolvedAt`, `payloadSerializedAt` and `dispatchedAt`. The ticket (descriptor + timeline) is sent as message headers (`routewaste-*`, epoch microseconds).
+2. The worker copies those headers into its results and adds `routewaste-algorithm-started-at` / `routewaste-algorithm-finished-at`.
+3. `CompleteAlgorithmExecutionService.complete()` (result listener) reads the ticket back and, simplified:
 
 ```java
-try (AlgorithmExecutionObservation observation = telemetry.startExecution(describe(command))) {
+try (AlgorithmExecutionObservation observation = telemetry.startExecution(ticket.descriptor(), timeline.acceptedAt())) {
+    recordTimeline(observation, timeline, receivedAt);   // recordPhase(phase, start, end) for each milestone pair
+    recordReportedPhases(observation, algorithmResponse); // executionMetrics measured by the algorithm
     try {
-        result    = observation.observePhase(RESOLVE_ENTITIES,  () -> executeAlgorithmUseCase.execute(...));
-        payload   = observation.observePhase(SERIALIZE_PAYLOAD, () -> payloadSerializer.serialize(...));
-        output    = observation.observePhase(RUN_ALGORITHM,     () -> runAlgorithmUseCase.execute(payload));
-        recordReportedPhases(observation, output);          // timings measured by the algorithm
-        plan      = observation.observePhase(PERSIST_RESULT,    () -> persistUseCase.complete(...));
+        plan = observation.observePhase(PERSIST_RESULT, () -> persistUseCase.complete(...));
         notifyPlanUpdated(plan);
     } catch (RuntimeException exception) {
         observation.markFailed(exception);
-        markPlanFailed(command, exception);                 // unchanged behaviour
+        markPlanFailed(...);
     }
-}   // close(): records the total duration with outcome completed/failed and ends the span
+}   // close(): total duration from acceptedAt, outcome completed/failed
 ```
 
-The behaviour of the job did not change: the same calls, in the same order, with the same error handling. Telemetry never makes a job fail: a failing phase is recorded and the original exception is rethrown unchanged.
+A failed execution (`fail()`) records the same timeline with outcome `failed`. The Docker runner fills the same timeline in memory (`DockerAlgorithmExecutionDispatcher`), so both runners produce exactly the same phases and are comparable. Telemetry never makes an execution fail.
+
+The worker and the back-end use the clock of the same host (Docker containers share the host kernel clock), so the differences between their timestamps are meaningful. With workers on other machines the clocks would have to be synchronized (NTP).
 
 ### Phases
 
 | Phase (`phase` label) | Measured by | What it covers |
 |-----------------------|-------------|----------------|
-| `resolve-entities` | back-end | Loading the selected facilities, vehicles and containers from MongoDB. |
+| `resolve-entities` | back-end | Loading the selected facilities, vehicles and containers from MongoDB (once, on the request thread). |
 | `serialize-payload` | back-end | Building the JSON sent to the algorithm. |
-| `run-algorithm` | back-end | Wall time of the whole external run seen by the back-end: create the container, start the JVM, send stdin, compute, read stdout, remove the container. |
+| `create-plan` | back-end | Storing the `QUEUED` plan, notifying it by SSE and publishing the request (with RabbitMQ, until the broker confirms it). With demand prediction it ends when the `demand.request` is published instead. |
+| `predict-demand` | back-end → demand worker → back-end | Only for executions with `demandPrediction` (step 3 of the stepper). From the publication of the `demand.request` (header `routewaste-demand-requested-at`) until the algorithm request is published: queue wait and computation in the Python demand worker, delivery of the result, storage of the prediction and update of the pending payload (the containers are not changed). See [`demand/README.md`](../demand/README.md). |
+| `queue-wait` | back-end → runner | From the dispatch until the algorithm starts: time in the `algorithm.requests` queue waiting for a free worker (RabbitMQ), or waiting for a thread of the pool (Docker runner). |
+| `run-algorithm` | runner | Wall time of the algorithm run. RabbitMQ: measured by the worker, from the delivery to the end of the solve (warm JVM). Docker: create the container, start the JVM, send stdin, compute, read stdout, remove the container. |
+| `deliver-result` | runner → back-end | From the end of the run until the back-end receives the result (publish + broker + listener). Close to 0 with the Docker runner. |
 | `persist-result` | back-end | Transforming the solution and storing the plan, daily plans, stops and container states. |
 | `algorithm-jvm-startup` | algorithm | JVM startup until `main` starts. |
 | `algorithm-read-input` | algorithm | Reading the problem JSON from stdin. |
@@ -276,25 +286,36 @@ The behaviour of the job did not change: the same calls, in the same order, with
 
 ### Signals produced
 
-**Traces.** Each execution produces a span `algorithm.execution` with one child span per back-end phase (`algorithm.resolve-entities`, `algorithm.serialize-payload`, `algorithm.run-algorithm`, `algorithm.persist-result`). Because the agent propagates the context through `@Async`, the whole thing hangs from the `POST /api/v1/algorithms/execute` span, and the MongoDB spans hang from the phase that issued them:
+**Traces.** Each execution produces a span `algorithm.execution` with one child span per phase (`algorithm.resolve-entities`, `algorithm.serialize-payload`, `algorithm.create-plan`, `algorithm.predict-demand` when the demand was predicted, `algorithm.queue-wait`, `algorithm.run-algorithm`, `algorithm.deliver-result`, `algorithm.persist-result`). Its start is the acceptance of the request, and the timeline phases keep their real timestamps. With RabbitMQ the agent should continue the trace of the HTTP request through the messages (the worker copies the `traceparent` header into its results), so the expected shape is the following. **Not checked in Tempo yet** with the RabbitMQ runner (the machine had no free RAM for `otel-lgtm` on 2026-12-21); if the result listener starts a new trace instead, the `algorithm.execution` span and its phases are the same, only detached from the POST:
 
 ```
 POST /api/v1/algorithms/execute                       (agent, HTTP)
-└── algorithm.execution                               (custom)
-    ├── algorithm.resolve-entities
-    │   └── find db-application.facilities / vehicles / containers   (agent, MongoDB)
-    ├── algorithm.serialize-payload
-    ├── algorithm.run-algorithm
-    └── algorithm.persist-result
-        └── find / update db-application.*            (agent, MongoDB)
+├── find db-application.facilities / vehicles / containers   (agent, MongoDB)
+├── routewaste.algorithm publish                      (agent, RabbitMQ: the request)
+│   └── algorithm.requests process                    (worker agent, RabbitMQ: the worker takes the request)
+│       ├── routewaste.algorithm publish              (worker agent: algorithm.started)
+│       ├── algorithm.solve                           (worker, custom: WorkerTelemetry)
+│       └── routewaste.algorithm publish              (worker agent: algorithm.completed / failed)
+│           └── algorithm.results process             (agent, RabbitMQ: the back-end takes the result)
+│               └── algorithm.execution               (custom, starts at the acceptance of the request)
+│                   ├── algorithm.resolve-entities / serialize-payload / create-plan
+│                   ├── algorithm.queue-wait
+│                   ├── algorithm.run-algorithm
+│                   ├── algorithm.deliver-result
+│                   └── algorithm.persist-result
+│                       └── find / update db-application.*    (agent, MongoDB)
 ```
+
+The worker spans need the agent in the worker as well (`OTEL_JAVA_AGENT_OPTIONS`, same as the back-end; see [Worker Telemetry](#worker-telemetry)). Without it the back-end spans are the same, and the result is linked to the request through the `traceparent` header that the worker copies. The worker part is also **not checked in Tempo yet** (no free RAM for `otel-lgtm` on 2026-12-29).
+
+The `algorithm.execution` span starts before its parent (the consume span): it is drawn from the acceptance time, which is what a user waits. Tempo shows it without problems.
 
 Attributes of the `algorithm.execution` span:
 
 | Attribute | Example | Meaning |
 |-----------|---------|---------|
 | `routewaste.plan.id` | `038d982a-…` | Infrastructure plan computed. |
-| `routewaste.algorithm.runner` | `docker-image` | Runner used. |
+| `routewaste.algorithm.runner` | `rabbitmq` / `docker-image` | Runner used. |
 | `routewaste.algorithm.outcome` | `completed` / `failed` | Result. |
 | `routewaste.algorithm.facilities` / `vehicles` / `containers` / `days` | `3` / `10` / `10` / `7` | Problem size. |
 | `routewaste.algorithm.reported.<key>` | `routewaste.algorithm.reported.solveMillis = 25` | Each timing reported by the algorithm, in ms. |
@@ -305,7 +326,7 @@ Phase spans carry `routewaste.algorithm.phase` and `routewaste.algorithm.outcome
 
 | Prometheus metric | Labels | Recorded |
 |-------------------|--------|----------|
-| `routewaste_algorithm_execution_duration_seconds_{bucket,sum,count}` | `runner`, `outcome` | Once per execution (total job time). |
+| `routewaste_algorithm_execution_duration_seconds_{bucket,sum,count}` | `runner`, `outcome` | Once per execution (from the acceptance of the request until the result is stored). |
 | `routewaste_algorithm_phase_duration_seconds_{bucket,sum,count}` | `runner`, `phase`, `outcome` | Once per phase and execution. |
 
 (In the code they are called `routewaste.algorithm.execution.duration` and `routewaste.algorithm.phase.duration`, with unit `s`. Prometheus replaces dots with underscores and adds the `_seconds` suffix.)
@@ -314,11 +335,28 @@ Phase spans carry `routewaste.algorithm.phase` and `routewaste.algorithm.outcome
 
 **Histogram buckets.** OpenTelemetry's default buckets are designed for milliseconds (0, 5, 10, 25…), which would put every execution measured in seconds into one or two buckets. The adapter sets explicit boundaries from 5 ms to 300 s (`0.005, 0.01, 0.025, … 60, 120, 300`) so percentiles are meaningful both for fast phases and for long executions.
 
+## Worker Telemetry
+
+The algorithm workers are a separate service (`routewaste-algorithm-worker`), so they report their own signals instead of only stamping times into the result headers. Like the back-end, all of it is opt-in: without the agent, `GlobalOpenTelemetry` is a no-op and the worker records nothing.
+
+| Signal | Produced by | Content |
+|--------|-------------|---------|
+| Spans `algorithm.requests process` and `routewaste.algorithm publish` | Agent (RabbitMQ client) | Consumption of each request and publication of `started` / `completed` / `failed`. The consume span continues the trace of the back-end request (`traceparent` header). |
+| Span `algorithm.solve` | [`WorkerTelemetry`](../algorithm/src/main/java/com/ull/worker/WorkerTelemetry.java) | One per request, around the algorithm. Attributes `routewaste.plan.id`, `routewaste.worker`, `routewaste.contract.version` and `routewaste.worker.outcome`. Status `ERROR` and the exception as an event when it fails. |
+| Counter `routewaste_worker_executions_total` | `WorkerTelemetry` | Requests handled, label `routewaste_worker_outcome`: `completed`, `failed` (the algorithm threw), `timed_out` (it exceeded `ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS`, 600 s by default) or `rejected` (unsupported contract version). |
+| Histogram `routewaste_worker_solve_duration_seconds` | `WorkerTelemetry` | Solving time of each request, by outcome. |
+| `jvm_*` metrics | Agent | Memory, GC and threads of each worker (`service_instance_id` tells replicas apart). |
+| Logs | Agent (Logback) | Every log line of the worker, exported to Loki with `trace_id` / `span_id`. On stdout they are JSON (`ALGORITHM_WORKER_LOG_FORMAT=json`) with `planId` and `worker` from the MDC. |
+
+The metric labels are again fixed values (`routewaste_worker_outcome`, `routewaste_worker`); the plan id is only a span attribute.
+
+**Health is not telemetry.** The worker also serves `/health/live` and `/health/ready` on port 8090 ([`WorkerHealthServer`](../algorithm/src/main/java/com/ull/worker/WorkerHealthServer.java)). Readiness means connected to RabbitMQ, consuming `algorithm.requests` and with no stuck execution. Docker Compose uses it as the healthcheck of `algorithm-worker`, so `docker ps` and `npm start` (`up --wait`) show whether the workers can take requests. It works with or without the agent.
+
 ## Timings Reported by the Algorithm
 
-The algorithm runs in a container that only lives for one execution. Sending telemetry from it would mean adding the agent to that JVM (making every run slower: the very thing we want to measure) or keeping a connection to the collector for a few milliseconds of work. The simpler and more accurate option is to **let the algorithm measure itself and return the result**.
+With the Docker runner the algorithm runs in a container that only lives for one execution. Sending telemetry from it would mean adding the agent to that JVM (making every run slower: the very thing we want to measure) or keeping a connection to the collector for a few milliseconds of work. The simpler and more accurate option is to **let the algorithm measure itself and return the result**; the RabbitMQ workers do the same, so both runners report the same fields.
 
-[`algorithm/src/main/java/com/ull/Main.java`](../algorithm/src/main/java/com/ull/Main.java) measures each step with `System.nanoTime()` (and the JVM uptime for startup) and adds an `executionMetrics` object to its JSON output:
+[`algorithm/src/main/java/com/ull/AlgorithmPipeline.java`](../algorithm/src/main/java/com/ull/AlgorithmPipeline.java) (shared by the CLI `Main` and the worker) measures each step with `System.nanoTime()` and adds an `executionMetrics` object to its JSON output; [`Main.java`](../algorithm/src/main/java/com/ull/Main.java) adds the JVM startup and the stdin read:
 
 ```json
 {
@@ -336,13 +374,13 @@ The algorithm runs in a container that only lives for one execution. Sending tel
 
 | Field | How it is measured |
 |-------|--------------------|
-| `jvmStartupMillis` | `ManagementFactory.getRuntimeMXBean().getUptime()` at the start of `main`: time the JVM needed to start. |
-| `readInputMillis` | Reading stdin (or the argument). |
+| `jvmStartupMillis` | `ManagementFactory.getRuntimeMXBean().getUptime()` at the start of `main`: time the JVM needed to start. Only the CLI (Docker runner): a worker JVM is already running. |
+| `readInputMillis` | Reading stdin (or the argument). Only the CLI: the worker receives the message body. |
 | `parseMillis` | `new JSONObject(...)` + `DeliveryPlanningProblemJsonFileSupplier`. |
 | `solveMillis` | `new Algorithm(problem).run()`. |
 | `serializeMillis` | `DeliveryPlanningSolutionToJson.apply(solution)`. |
 
-In the back-end, `RunAlgorithmExecutionJobService.recordReportedPhases()` reads that object (with `org.json`, as `PersistAlgorithmExecutionResultService` already does) and records each field as its `algorithm-*` phase, both in the histogram and as an attribute of the execution span.
+In the back-end, `CompleteAlgorithmExecutionService.recordReportedPhases()` reads that object (with `org.json`, as `PersistAlgorithmExecutionResultService` already does) and records each field as its `algorithm-*` phase, both in the histogram and as an attribute of the execution span.
 
 The change to the JSON contract is **backward compatible**: the field is optional, the persistence service ignores unknown fields, and if the field is missing or malformed the back-end simply records nothing (a warning is logged; the job never fails because of it).
 
@@ -351,23 +389,37 @@ The change to the JSON contract is **backward compatible**: the field is optiona
 The timings are nested, which makes it possible to split the total time into parts:
 
 ```
-algorithm.execution (total)
+algorithm.execution (total, from the acceptance of the request)
 ├── resolve-entities
 ├── serialize-payload
+├── create-plan
+├── predict-demand        only with demandPrediction: Python demand worker + payload update
+├── queue-wait            waiting for a free worker (RabbitMQ) or pool thread (Docker)
 ├── run-algorithm ──────────────────────────────────────────────────────────┐
-│     container create/start ─ algorithm-jvm-startup ─ algorithm-read-input │
+│     Docker: container create/start ─ algorithm-jvm-startup ─ read-input   │
+│     RabbitMQ: (warm JVM, message body already in memory)                  │
 │     ─ algorithm-parse ─ algorithm-solve ─ algorithm-serialize ─           │
-│     stdout transfer ─ container stop/remove                               │
+│     Docker: stdout transfer ─ container stop/remove                       │
 │                                                                           │
 │     launch overhead = run-algorithm − (read-input + parse + solve + serialize)
+├── deliver-result        result message back to the back-end (RabbitMQ)
 └── persist-result
 ```
 
 - **`algorithm-solve`** is the pure computation: it is what an algorithm improvement would reduce.
-- **Launch overhead** (`run-algorithm` minus the work done inside the process) is the cost of starting a container and a JVM for every execution and moving the data through stdin/stdout. A long-running worker behind RabbitMQ would mostly remove it (the JVM is already started and warm), adding instead the message broker latency.
+- **Launch overhead** (`run-algorithm` minus the work done inside the process) is the cost of starting a container and a JVM for every execution and moving the data through stdin/stdout. A long-running RabbitMQ worker removes it (the JVM is already started and warm); the broker latency appears instead in `queue-wait` (when a worker is free) and `deliver-result`.
+- **`queue-wait`** grows when there are more simultaneous executions than workers (or pool threads): it is the price of limiting how many run at once, and the reason to add workers.
 - **`persist-result`** and **`resolve-entities`** do not depend on how the algorithm is run: they should stay the same when the runner changes, which makes them a good control value.
 
-**Comparing runners.** Every measurement has the `runner` label (`docker-image`, `docker-compose`, and in the future e.g. `rabbitmq`). Running the same problems with both implementations and selecting both in the dashboard's *Runner* variable gives a direct comparison.
+**Comparing runners.** Every measurement has the `runner` label (`rabbitmq`, `docker-image`, `docker-compose`). Running the same problems with both implementations and selecting both in the dashboard's *Runner* variable gives a direct comparison.
+
+### Runners
+
+| Runner (`runner` label) | Started with | How it runs the algorithm |
+|-------------------------|--------------|---------------------------|
+| `rabbitmq` (default) | `npm start` | The back-end publishes the request to the durable queue `algorithm.requests`; `ALGORITHM_WORKERS` (1 by default) long-lived workers consume it (prefetch 1) and publish `started` / `completed` / `failed` to `algorithm.results`. An accepted execution survives a restart of the back-end, a worker or the broker. |
+| `docker-image` | `npm run start:docker-runner` (`--runner docker`, `ALGORITHM_RUNNER=docker`) | One `docker run -i sensor-app_algorithm:latest` per execution on a pool of `algorithm.docker.max-concurrency` (8) threads. Only to compare: executions waiting in the pool are lost if the back-end restarts (their plans are failed at startup). |
+| `docker-compose` | back-end run locally with `algorithm.runner=docker` | Same as `docker-image`, through `docker compose run`. |
 
 > Note: `docker-compose` (back-end run locally with `mvn spring-boot:run`) runs `docker compose build` before each execution, so its `run-algorithm` includes an image build check. Compare it with care; the reference runner is `docker-image`.
 
@@ -393,6 +445,10 @@ algorithm.execution (total)
 | **Últimas ejecuciones** | Tempo (TraceQL) | One row per execution with its size, runner, outcome, `solveMillis` and duration. Clicking the trace id opens the waterfall of phases and MongoDB queries. |
 | **Logs de ejecuciones del algoritmo** | Loki | Back-end logs about the algorithm; each line links to its trace. |
 | **Latencia HTTP p95 por ruta** / **Peticiones por segundo** / **Memoria heap JVM** | Prometheus | General health of the back-end (from the agent). |
+| **Peticiones del worker por resultado** | Prometheus | How many requests did the workers complete, fail, time out or reject (contract version)? |
+| **Cálculo medio en el worker** | Prometheus | How long does a worker spend solving a completed request (`algorithm.solve`)? |
+| **Memoria heap de los workers** | Prometheus | Is a worker close to its memory limit (512 MiB container, 75 % heap)? |
+| **Logs de los workers** | Loki | Worker logs, with `planId` and the trace id of each execution. |
 
 Useful queries to explore by hand (Grafana → *Explore*):
 
@@ -539,7 +595,7 @@ How to read it:
 1. **The algorithm is not the bottleneck.** `algorithm-solve` takes 25–130 ms even for 300 containers × 7 days. `run-algorithm` stays around 0.6–0.7 s with one execution whatever the size: that is the cost of launching a container and a JVM. With 5 executions at once it grows to 1.1–1.5 s, because the containers compete for CPU while starting. This is the part a RabbitMQ worker should reduce.
 2. **Persistence grows with the size of the plan** and dominates large problems: 0.46 s → 1.84 s → 3.36 s, with 529 → 3,027 → 6,589 MongoDB commands per execution (about one command per stored document: daily plans, stops, container states). For 300 containers it is 70–80 % of the total time. Batching those reads and writes brought more than any change of runner would: see [After batching the persistence](#after-batching-the-persistence-2026-12-21).
 3. **Concurrency up to 5 scales well**: 5 simultaneous executions of 300 containers finish in 5.35 s, compared with 4.80 s for one; the five run truly in parallel.
-4. **Not measured yet: 10 and 20 simultaneous executions.** They need more free RAM (close other applications, or run without observability). Note that `@Async` uses Spring Boot's default executor (8 threads, unbounded queue): above 8 simultaneous executions, the extra ones wait in the queue, so their time includes waiting. That limit applies to any runner and should be kept in mind when comparing with RabbitMQ.
+4. **Not measured yet: 10 and 20 simultaneous executions.** They need more free RAM (close other applications, or run without observability). Note that `@Async` used Spring Boot's default executor (8 threads, unbounded queue): above 8 simultaneous executions, the extra ones waited in the queue, so their time included waiting. Since the RabbitMQ change that wait is measured as `queue-wait`: the Docker runner has its own bounded pool (8 threads, queue of 100) and RabbitMQ limits the parallelism to the number of workers.
 5. **Why median = p95 in some rows**: inside a scenario the executions finish within about 0.15 s of each other (Tempo shows 4.79–4.94 s for the five 300-container runs), less than the 0.5 s polling interval, so the client sees them finish in the same poll. The client also adds up to 0.5 s compared with the server times for the same reason.
 
 ### After batching the persistence (2026-12-21)
@@ -609,20 +665,24 @@ OTEL_SERVICE_NAME=routewaste-back-end OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf 
   mvn spring-boot:run -Dspring-boot.run.jvmArguments="-javaagent:.otel/opentelemetry-javaagent.jar"
 ```
 
-`back-end/.otel/` is ignored by Git. Measurements from this mode carry `runner="docker-compose"`.
+`back-end/.otel/` is ignored by Git. With the default runner the local back-end needs RabbitMQ and the workers: `npm run rabbitmq:up` starts them (broker on `localhost:5672`). Measurements from this mode carry `runner="rabbitmq"`, or `runner="docker-compose"` when started with `--algorithm.runner=docker`.
 
 ## Tests
 
 | Test | What it checks |
 |------|----------------|
 | `back-end/.../adapter/observability/OpenTelemetryAlgorithmExecutionTelemetryTests` | With an in-memory OpenTelemetry SDK: phase spans are children of the execution span; attributes, histograms and labels are correct; a failing phase is rethrown and marked `failed`/`ERROR`; `close()` is idempotent; invalid constructor arguments are rejected. |
-| `back-end/.../application/algorithm/RunAlgorithmExecutionJobServiceTests` | The job records every phase, including those reported by the algorithm (`executionMetrics`), and marks the execution `completed` or `failed`. |
+| `back-end/.../application/algorithm/CompleteAlgorithmExecutionServiceTests` | When a result arrives: the execution span starts at the acceptance time, every timeline phase and every phase reported by the algorithm (`executionMetrics`) is recorded, the outcome is `completed` or `failed`, and late or duplicated results are ignored. |
+| `back-end/.../application/algorithm/StartAlgorithmExecutionServiceTests` | The timeline milestones are taken in order and sent with the ticket; a dispatch error fails the plan. |
+| `back-end/.../adapter/messaging/rabbitmq/RabbitMqAlgorithmTicketHeadersTests` | The ticket survives the round trip through message headers with microsecond precision. |
 | `back-end/.../application/observability/AlgorithmExecutionPhaseTests` | `fromString`, `isValid`, `indexOf`, reported keys of the phase enum. |
+| `algorithm/.../worker/WorkerTelemetryTest` | With an in-memory SDK: one `algorithm.solve` span per request with its attributes, the counter and histogram by outcome, `ERROR` status on failure, rejected requests counted without a span. |
+| `algorithm/.../worker/WorkerHealthServerTest` | Readiness 200/503 and the individual checks, liveness, only `GET`. |
 
 They use `io.opentelemetry:opentelemetry-sdk-testing` (test scope, version managed by Spring Boot). Run them with:
 
 ```bash
-cd back-end && mvn test -Dtest='OpenTelemetryAlgorithmExecutionTelemetryTests,RunAlgorithmExecutionJobServiceTests,AlgorithmExecutionPhaseTests'
+cd back-end && mvn test -Dtest='OpenTelemetryAlgorithmExecutionTelemetryTests,CompleteAlgorithmExecutionServiceTests,StartAlgorithmExecutionServiceTests,RabbitMqAlgorithmTicketHeadersTests,AlgorithmExecutionPhaseTests'
 ```
 
 Besides the unit tests, the whole flow was checked against the real stack: executions launched through the API, metrics queried in Prometheus, traces in Tempo, logs in Loki, every dashboard query evaluated, and both start modes (with and without observability) verified.
@@ -637,26 +697,32 @@ Besides the unit tests, the whole flow was checked against the real stack: execu
 | `back-end/.../application/repository/observability/` | Port: `AlgorithmExecutionTelemetry`, `AlgorithmExecutionObservation`, `AlgorithmExecutionDescriptor`, `AlgorithmExecutionPhase`. |
 | `back-end/.../adapter/observability/` | OpenTelemetry adapter: `OpenTelemetryAlgorithmExecutionTelemetry`, `OpenTelemetryAlgorithmExecutionObservation`. |
 | `back-end/.../configuration/ObservabilityConfiguration.java` | Spring wiring. |
-| `back-end/.../configuration/ServiceConfiguration.java` | Passes the telemetry to `RunAlgorithmExecutionJobService`. |
-| `back-end/.../application/service/algorithm/RunAlgorithmExecutionJobService.java` | Instruments the phases and reads `executionMetrics`. |
-| `back-end/.../application/repository/algorithm/AlgorithmRunner.java` | New `getRunnerName()` (default `unknown`). |
-| `back-end/.../adapter/docker/AlgorithmDockerRunner.java` | Returns `docker-image` or `docker-compose`. |
-| [`algorithm/src/main/java/com/ull/Main.java`](../algorithm/src/main/java/com/ull/Main.java) | Measures its steps and adds `executionMetrics` to the output. |
+| `back-end/.../configuration/ServiceConfiguration.java` | Passes the telemetry to `CompleteAlgorithmExecutionService`. |
+| `back-end/.../application/service/algorithm/StartAlgorithmExecutionService.java` | Takes the first milestones of the timeline (RabbitMQ change). |
+| `back-end/.../application/service/algorithm/CompleteAlgorithmExecutionService.java` | Records the timeline phases, reads `executionMetrics`, instruments `persist-result`. Replaces `RunAlgorithmExecutionJobService`. |
+| `back-end/.../application/repository/algorithm/AlgorithmExecutionDispatcher.java` | `getRunnerName()`: `rabbitmq`, or `docker-image` / `docker-compose` (from `AlgorithmDockerRunner`). Replaces `AlgorithmRunner`. |
+| `back-end/.../adapter/messaging/rabbitmq/RabbitMqAlgorithmTicketHeaders.java` | Carries the ticket (descriptor + timeline) in message headers. |
+| [`algorithm/src/main/java/com/ull/AlgorithmPipeline.java`](../algorithm/src/main/java/com/ull/AlgorithmPipeline.java), [`Main.java`](../algorithm/src/main/java/com/ull/Main.java) | Measure their steps and add `executionMetrics` to the output. |
+| [`algorithm/src/main/java/com/ull/worker/`](../algorithm/src/main/java/com/ull/worker/) | RabbitMQ worker; adds the `routewaste-algorithm-started-at` / `-finished-at` headers. `WorkerTelemetry` (span `algorithm.solve`, worker metrics), `WorkerHealthServer` (`/health/*`). |
+| [`algorithm/Dockerfile`](../algorithm/Dockerfile), [`algorithm/pom.xml`](../algorithm/pom.xml) | OpenTelemetry Java agent in `/otel/`; `opentelemetry-api`, Logback (instead of `slf4j-simple`, so the agent exports the logs) and `opentelemetry-sdk-testing` (test). |
+| [`algorithm/src/main/resources/logback.xml`](../algorithm/src/main/resources/logback.xml) | Logs to stderr; includes only `logback-text.xml` or `logback-json.xml`, chosen by `ALGORITHM_WORKER_LOG_FORMAT`. |
 | [`grafana/`](grafana/) | Dashboard and provisioning file. |
 | [`scripts/start.mjs`](../scripts/start.mjs) | `--observability` flag / `OBSERVABILITY=true`. |
 | [`package.json`](../package.json) | `start:observability`, `observability:up`, `observability:down`; `stop`, `logs`, `status` include the observability profile. |
 | [`.env.example`](../.env.example) | `OBSERVABILITY`, `GRAFANA_PORT`, `OTLP_*_PORT`, `OTEL_LGTM_VERSION`. |
 | [`.gitignore`](../.gitignore) | `back-end/.otel/`, `loadtest/results/`. |
 | [`loadtest/run.py`](../loadtest/run.py) | Load test of the algorithm execution endpoint (baseline for comparing runners). Results in `loadtest/results/` (ignored by Git). |
+| `back-end/.../application/usecase/algorithm/AlgorithmExecutionTimeline.java` | Seventh milestone `demandRequestedAt` (header `routewaste-demand-requested-at`) for the `predict-demand` phase. |
+| [`demand/`](../demand/) | Python demand prediction worker: JSON logs with `planId`/`worker`, `/health/live` and `/health/ready` on port 8091. No OpenTelemetry instrumentation yet; its time is part of `predict-demand`. |
 | [`back-end/src/main/resources/application-dev.yml`](../back-end/src/main/resources/application-dev.yml) | `es.ull.project` at `INFO` in the `dev` profile (Docker), so algorithm payloads are not sent to Loki. |
 
 ## Extending It
 
-**Add a runner (e.g. RabbitMQ).** Implement `AlgorithmRunner` and override `getRunnerName()` (for example `"rabbitmq"`). Nothing else is needed: every metric, span and dashboard panel will show it as a new runner. The Java agent instruments the RabbitMQ client automatically, so the publish/consume spans will appear inside `algorithm.run-algorithm`. If the worker keeps returning `executionMetrics`, the launch overhead can be compared directly (`jvmStartupMillis` will be close to 0 for a warm worker; it can be omitted).
+**Add a runner.** Implement `AlgorithmExecutionDispatcher` (`getRunnerName()` + `dispatch(ticket, payload)`) and report the outcome through `CompleteAlgorithmExecutionUseCase` (`markStarted`, `complete`, `fail`) with the timeline filled in (`withAlgorithmRun(start, finish)`). Every metric, span and dashboard panel will show it as a new runner. This is how both `rabbitmq` and `docker-image` are built.
 
 **Compare a new runner with the baseline.** Start the stack with the new runner and run `python loadtest/run.py` with the same options. The client table can be compared row by row with the one above, and the dashboard's *Runner* variable shows both runners side by side.
 
-**Add a back-end phase.** Add a constant to `AlgorithmExecutionPhase` with a `null` reported key and wrap the code with `observation.observePhase(NEW_PHASE, () -> ...)`. It appears automatically in the per-phase panels.
+**Add a back-end phase.** Add a constant to `AlgorithmExecutionPhase` with a `null` reported key and either wrap the code with `observation.observePhase(NEW_PHASE, () -> ...)` (code that runs inside `CompleteAlgorithmExecutionService`) or add a milestone to `AlgorithmExecutionTimeline` (and to the message headers) and record it with `recordPhase`. It appears automatically in the per-phase panels.
 
 **Add a timing reported by the algorithm.** Add the field to `executionMetrics` in `Main.java` and a constant to `AlgorithmExecutionPhase` whose reported key is that field name. `recordReportedPhases()` picks it up without more changes. If it must be part of the "launch overhead" formula, update the regular expression of that panel.
 
@@ -675,6 +741,8 @@ Besides the unit tests, the whole flow was checked against the real stack: execu
 | "Ejecuciones" lower than expected | Check that the time range covers the executions. `increase()` estimates over the range; very short ranges can round down. |
 | The RouteWaste dashboard is missing | Check that the two `./observability/grafana/...` mounts exist (paths are relative to the repository root) and look at `docker logs otel-lgtm`. |
 | Port `3000`, `4317` or `4318` already in use | Change `GRAFANA_PORT`, `OTLP_GRPC_PORT` or `OTLP_HTTP_PORT` in `.env`. |
+| Executions stay `QUEUED` | No worker is consuming. `npm run status` must show `algorithm-worker` containers; `docker compose logs algorithm-worker` shows their connection to RabbitMQ. The queue depth is visible at `http://localhost:15672` (*Queues* → `algorithm.requests`). After 15 minutes the watchdog fails them. |
+| `POST /algorithms/execute` answers 503 | The back-end could not publish to RabbitMQ (broker down or not confirming). The plan is created and marked `FAILED`. Check `docker compose logs rabbitmq`. |
 | `loadtest/run.py` says "Host RAM already at …" | The machine is above `--ram-limit` before starting. Close applications or pass a higher `--ram-limit`. |
 | Synthetic `LOADTEST-…` containers or test plans left in the database | A run was killed before cleaning up. Run `python loadtest/run.py --cleanup-only`. |
 | Disk usage grows | Data is kept in the `sensor-app_otel_lgtm_volume` volume. Delete only that volume with `npm run observability:down` followed by `docker volume rm sensor-app_otel_lgtm_volume` (this also deletes Grafana changes not exported). Avoid `docker compose down -v`: it can also delete the MongoDB volume. |

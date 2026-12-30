@@ -6,7 +6,12 @@ package es.ull.project.domain.enumerate;
 public enum InfrastructurePlanExecutionState {
 
     /**
-     * Placeholder persisted; algorithm execution is in progress.
+     * Placeholder persisted and request waiting for a free algorithm worker.
+     */
+    QUEUED,
+
+    /**
+     * A worker picked the request up; algorithm execution is in progress.
      */
     RUNNING,
 

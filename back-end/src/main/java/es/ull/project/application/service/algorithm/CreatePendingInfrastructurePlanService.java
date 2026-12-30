@@ -10,6 +10,7 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
 import es.ull.project.domain.valueobject.time.ExecutedAt;
@@ -38,7 +39,7 @@ public class CreatePendingInfrastructurePlanService implements CreatePendingInfr
     }
 
     /**
-     * Creates and stores an infrastructure plan in {@code RUNNING} state with request metadata only.
+     * Creates and stores an infrastructure plan in {@code QUEUED} state with request metadata only.
      *
      * @param numberOfDays               planning horizon from the client request
      * @param averagePickupTimeMinutes   average pickup time from the client request
@@ -47,6 +48,7 @@ public class CreatePendingInfrastructurePlanService implements CreatePendingInfr
      * @param greedyWeights              greedy scoring weights from the client request
      * @param maxBudget                  maximum budget from the client request (required)
      * @param executionRequestJson       JSON snapshot of the client execution request
+     * @param maxDailyDistanceKilometers maximum distance per vehicle and day, or null when not limited
      * @return the persisted placeholder plan
      */
     @Override
@@ -57,7 +59,8 @@ public class CreatePendingInfrastructurePlanService implements CreatePendingInfr
             AverageTransferTimeMinutes averageTransferTimeMinutes,
             GreedyWeights greedyWeights,
             MaximumBudget maxBudget,
-            AlgorithmJsonPayload executionRequestJson) {
+            AlgorithmJsonPayload executionRequestJson,
+            MaxDailyDistanceKilometers maxDailyDistanceKilometers) {
         if (numberOfDays == null) {
             throw new IllegalArgumentException(ERR_NUMBER_OF_DAYS);
         }
@@ -77,9 +80,10 @@ public class CreatePendingInfrastructurePlanService implements CreatePendingInfr
                 averagePickupTimeMinutes,
                 startedAt,
                 InfrastructurePlanValidityState.RUNNING,
-                InfrastructurePlanExecutionState.RUNNING);
-        plan.markExecutionRunning();
-        plan.assignExecutionParameters(collectionStartTime, averageTransferTimeMinutes, greedyWeights);
+                InfrastructurePlanExecutionState.QUEUED);
+        plan.markExecutionQueued();
+        plan.assignExecutionParameters(
+                collectionStartTime, averageTransferTimeMinutes, greedyWeights, maxDailyDistanceKilometers);
         if (executionRequestJson != null) {
             plan.assignExecutionRequestSnapshot(executionRequestJson.getJson());
         }

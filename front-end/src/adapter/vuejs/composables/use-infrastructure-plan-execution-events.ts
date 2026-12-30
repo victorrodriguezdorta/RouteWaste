@@ -10,18 +10,29 @@ export interface InfrastructurePlanExecutionEventPayload {
   failureReason?: string | null;
 }
 
+export interface InfrastructurePlanExecutionEventsOptions {
+  /** Called when the stream is open again after a disconnection (events may have been missed). */
+  onReconnected?: () => void;
+}
+
 const SSE_EVENT_PLAN_UPDATED = 'plan-updated';
+const SSE_EVENT_CONNECTED = 'connected';
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 30000;
 
 /**
- * Subscribes to backend SSE notifications for infrastructure plan execution state changes.
+ * Subscribes to backend SSE notifications for infrastructure plan execution state changes
+ * (QUEUED, RUNNING, COMPLETED and FAILED). The back-end sends a comment every 20 s to keep the
+ * stream open; when it drops, it reconnects with exponential back-off and calls
+ * {@link InfrastructurePlanExecutionEventsOptions.onReconnected}.
  */
 export function useInfrastructurePlanExecutionEvents(
   onPlanUpdated: (event: InfrastructurePlanExecutionEventPayload) => void,
+  options: InfrastructurePlanExecutionEventsOptions = {},
 ) {
   const eventSource = ref<EventSource | null>(null);
   let reconnectAttempts = 0;
+  let hasConnected = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
   const buildUrl = (): string => {
@@ -70,15 +81,16 @@ export function useInfrastructurePlanExecutionEvents(
 
     source.addEventListener(SSE_EVENT_PLAN_UPDATED, (message: MessageEvent<string>) => {
       const payload = parsePayload(message.data);
-      if (!payload) {
-        return;
-      }
-      if (
-        payload.executionState === InfrastructurePlanExecutionState.COMPLETED
-        || payload.executionState === InfrastructurePlanExecutionState.FAILED
-      ) {
+      if (payload) {
         onPlanUpdated(payload);
       }
+    });
+
+    source.addEventListener(SSE_EVENT_CONNECTED, () => {
+      if (hasConnected) {
+        options.onReconnected?.();
+      }
+      hasConnected = true;
     });
 
     source.onopen = () => {

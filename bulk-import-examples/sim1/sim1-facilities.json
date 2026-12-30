@@ -1,0 +1,76 @@
+{
+  "facilities": [
+    {
+      "name": "SIM1 Base Norte - El Toscal",
+      "facilityType": "OPERATIONAL_BASE",
+      "location": {
+        "latitude": 28.478349,
+        "longitude": -16.244519,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-FN"
+      },
+      "storageCapacity": {
+        "value": 60000
+      },
+      "processingCapacity": {
+        "value": 40000
+      },
+      "unloadingTime": {
+        "timeValue": 20
+      },
+      "openingFixedCost": {
+        "amount": 180000,
+        "currency": "EUR"
+      },
+      "status": "OPEN"
+    },
+    {
+      "name": "SIM1 Transferencia Centro - El Mayorazgo",
+      "facilityType": "TRANSFER_STATION",
+      "location": {
+        "latitude": 28.441241,
+        "longitude": -16.283345,
+        "postalAddress": "Polígono El Mayorazgo, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-FC"
+      },
+      "storageCapacity": {
+        "value": 120000
+      },
+      "processingCapacity": {
+        "value": 90000
+      },
+      "unloadingTime": {
+        "timeValue": 25
+      },
+      "openingFixedCost": {
+        "amount": 320000,
+        "currency": "EUR"
+      },
+      "status": "OPEN"
+    },
+    {
+      "name": "SIM1 Base Sur - Añaza",
+      "facilityType": "OPERATIONAL_BASE",
+      "location": {
+        "latitude": 28.418215,
+        "longitude": -16.300256,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-FS"
+      },
+      "storageCapacity": {
+        "value": 50000
+      },
+      "processingCapacity": {
+        "value": 30000
+      },
+      "unloadingTime": {
+        "timeValue": 20
+      },
+      "openingFixedCost": {
+        "amount": 160000,
+        "currency": "EUR"
+      },
+      "status": "OPEN"
+    }
+  ]
+}

@@ -7,18 +7,16 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import es.ull.project.adapter.rest.request.algorithm.AlgorithmExecutionRequestBody;
 import es.ull.project.adapter.rest.request.algorithm.FacilityVehiclesSelectionRequestBody;
-import es.ull.project.application.usecase.algorithm.AlgorithmExecutionJobCommand;
 import es.ull.project.application.usecase.algorithm.AlgorithmExecutionSelection;
-import es.ull.project.application.usecase.algorithm.CreatePendingInfrastructurePlanUseCase;
-import es.ull.project.application.usecase.algorithm.ExecuteAlgorithmUseCase;
-import es.ull.project.application.usecase.algorithm.RunAlgorithmExecutionJobAsyncUseCase;
+import es.ull.project.application.usecase.algorithm.StartAlgorithmExecutionCommand;
+import es.ull.project.application.usecase.algorithm.StartAlgorithmExecutionUseCase;
 import es.ull.project.domain.entity.InfrastructurePlan;
-import es.ull.project.domain.enumerate.InfrastructurePlanExecutionState;
 import es.ull.project.domain.valueobject.algorithm.AlgorithmJsonPayload;
 import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
 
@@ -60,7 +58,7 @@ public class AlgorithmController {
     private static final String KEY_EXECUTION_STATE = "executionState";
     private static final String STATUS_ERROR = "error";
     private static final String STATUS_ACCEPTED = "accepted";
-    private static final String MSG_ACCEPTED = "Algorithm execution accepted and running asynchronously";
+    private static final String MSG_ACCEPTED = "Algorithm execution accepted and queued";
     private static final String ERR_SERIALIZE_REQUEST = "Failed to serialize the algorithm execution request";
     private static final String ERR_NO_FACILITIES = "facilitiesWithVehicles is required";
     private static final String ERR_NO_SELECTION = "Each facility selection must be defined";
@@ -73,15 +71,10 @@ public class AlgorithmController {
     private static final int DEFAULT_COLLECTION_START_HOUR = 8;
     private static final int DEFAULT_COLLECTION_START_MINUTE = 0;
     private static final int DEFAULT_AVERAGE_TRANSFER_TIME_MINUTES = 0;
+    private static final double DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS = 30.0;
 
     @Autowired
-    private ExecuteAlgorithmUseCase executeAlgorithmUseCase;
-
-    @Autowired
-    private CreatePendingInfrastructurePlanUseCase createPendingInfrastructurePlanUseCase;
-
-    @Autowired
-    private RunAlgorithmExecutionJobAsyncUseCase runAlgorithmExecutionJobAsyncUseCase;
+    private StartAlgorithmExecutionUseCase startAlgorithmExecutionUseCase;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -97,13 +90,16 @@ public class AlgorithmController {
      */
     @Operation(
             summary = "Execute the algorithm request flow",
-            description = "Validates the request, creates a pending infrastructure plan, and runs the algorithm asynchronously")
+            description = "Validates the request, creates a QUEUED infrastructure plan and hands the execution to the "
+                    + "algorithm runner (RabbitMQ workers by default). Progress is notified through "
+                    + "GET /infrastructure-plans/execution-events (QUEUED -> RUNNING -> COMPLETED | FAILED).")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Algorithm execution accepted and started asynchronously"),
             @ApiResponse(responseCode = "202", description = "Algorithm execution accepted and started asynchronously"),
             @ApiResponse(responseCode = "400", description = "Invalid request data"),
             @ApiResponse(responseCode = "404", description = "One or more referenced resources were not found"),
-            @ApiResponse(responseCode = "500", description = "The request could not be accepted")
+            @ApiResponse(responseCode = "500", description = "The request could not be accepted"),
+            @ApiResponse(responseCode = "503", description = "The algorithm runner is not available (the plan is marked as FAILED)")
     })
     @PostMapping("/execute")
     public ResponseEntity<JsonNode> executeAlgorithm(
@@ -131,17 +127,12 @@ public class AlgorithmController {
         GreedyWeights greedyWeightsVo = requestBody.greedyWeights != null
                 ? requestBody.greedyWeights
                 : GreedyWeights.defaultWeights();
+        MaxDailyDistanceKilometers maxDailyDistanceVo = requestBody.maxDailyDistanceKilometers != null
+                ? requestBody.maxDailyDistanceKilometers
+                : new MaxDailyDistanceKilometers(DEFAULT_MAX_DAILY_DISTANCE_KILOMETERS);
         MaximumBudget effectiveMaxBudget = requestBody.maxBudget != null
                 ? requestBody.maxBudget
                 : new MaximumBudget(Double.parseDouble(DEFAULT_BUDGET));
-        this.executeAlgorithmUseCase.execute(
-                facilitiesWithVehicles,
-                selectedContainerIds,
-                numberOfDaysVo,
-                averagePickupTimeMinutesVo,
-                collectionStartTimeVo,
-                averageTransferTimeMinutesVo,
-                greedyWeightsVo);
         AlgorithmJsonPayload executionRequestJson;
         try {
             executionRequestJson = new AlgorithmJsonPayload(this.objectMapper.writeValueAsString(requestBody));
@@ -152,16 +143,7 @@ public class AlgorithmController {
             error.put(KEY_DETAILS, e.getMessage() != null ? e.getMessage() : EMPTY_STRING);
             return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
         }
-        InfrastructurePlan pendingPlan = this.createPendingInfrastructurePlanUseCase.createPending(
-                numberOfDaysVo,
-                averagePickupTimeMinutesVo,
-                collectionStartTimeVo,
-                averageTransferTimeMinutesVo,
-                greedyWeightsVo,
-                effectiveMaxBudget,
-                executionRequestJson);
-        AlgorithmExecutionJobCommand jobCommand = new AlgorithmExecutionJobCommand(
-                pendingPlan.getId(),
+        InfrastructurePlan queuedPlan = this.startAlgorithmExecutionUseCase.start(new StartAlgorithmExecutionCommand(
                 facilitiesWithVehicles,
                 selectedContainerIds,
                 numberOfDaysVo,
@@ -170,13 +152,14 @@ public class AlgorithmController {
                 averageTransferTimeMinutesVo,
                 greedyWeightsVo,
                 effectiveMaxBudget,
-                executionRequestJson);
-        this.runAlgorithmExecutionJobAsyncUseCase.runAsync(jobCommand);
+                executionRequestJson,
+                requestBody.demandPrediction,
+                maxDailyDistanceVo));
         ObjectNode accepted = this.objectMapper.createObjectNode();
         accepted.put(KEY_STATUS, STATUS_ACCEPTED);
         accepted.put(KEY_MESSAGE, MSG_ACCEPTED);
-        accepted.put(KEY_PLAN_ID, pendingPlan.getId().toString());
-        accepted.put(KEY_EXECUTION_STATE, InfrastructurePlanExecutionState.RUNNING.name());
+        accepted.put(KEY_PLAN_ID, queuedPlan.getId().toString());
+        accepted.put(KEY_EXECUTION_STATE, queuedPlan.getExecutionState().name());
         return new ResponseEntity<>(accepted, HttpStatus.ACCEPTED);
     }
 

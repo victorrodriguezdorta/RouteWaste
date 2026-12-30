@@ -11,7 +11,7 @@
       variant="tonal"
       class="ma-4"
     >
-      {{ label('infrastructurePlan.show.execution.running', 'This plan is still executing. Refresh the list to see when it finishes.') }}
+      {{ executionPendingMessage }}
       <ButtonTooltip
         color="primary"
         variant="text"
@@ -80,7 +80,28 @@
           />
         </template>
         <InfrastructurePlanGeneralInfo :plan="infrastructurePlan" />
-        <DailyPlansNavigator :plan="infrastructurePlan" />
+        <template v-if="demandPrediction">
+          <v-tabs v-model="activeTab" color="primary" class="mt-4" data-testid="infrastructure-plan-tabs">
+            <v-tab :value="DAILY_PLANS_TAB" prepend-icon="mdi-calendar-today">
+              {{ t('infrastructurePlan.show.tabs.dailyPlans') }}
+            </v-tab>
+            <v-tab :value="DEMAND_PREDICTION_TAB" prepend-icon="mdi-map-legend" data-testid="demand-prediction-tab">
+              {{ t('infrastructurePlan.show.tabs.demandPrediction') }}
+            </v-tab>
+          </v-tabs>
+          <v-window v-model="activeTab" class="mt-4">
+            <v-window-item :value="DAILY_PLANS_TAB">
+              <DailyPlansNavigator :plan="infrastructurePlan" />
+            </v-window-item>
+            <v-window-item :value="DEMAND_PREDICTION_TAB">
+              <DemandPredictionMap
+                v-if="activeTab === DEMAND_PREDICTION_TAB"
+                :prediction="demandPrediction"
+              />
+            </v-window-item>
+          </v-window>
+        </template>
+        <DailyPlansNavigator v-else :plan="infrastructurePlan" />
       </CrudLayout>
     </template>
   </v-container>
@@ -93,6 +114,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import DailyPlansNavigator from '../../components/algorithm/DailyPlansNavigator.vue';
+import DemandPredictionMap from '../../components/algorithm/DemandPredictionMap.vue';
 import InfrastructurePlanGeneralInfo from '../../components/algorithm/InfrastructurePlanGeneralInfo.vue';
 import CrudLayout from '../../components/common/CrudLayout.vue';
 import PrimaryLoadingOverlay from '../../components/common/PrimaryLoadingOverlay.vue';
@@ -106,7 +128,11 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const infrastructurePlanStore = useInfrastructurePlanStore();
 const algorithmStore = useAlgorithmStore();
-const { infrastructurePlan } = storeToRefs(infrastructurePlanStore);
+const { infrastructurePlan, demandPrediction } = storeToRefs(infrastructurePlanStore);
+
+const DAILY_PLANS_TAB = 'daily';
+const DEMAND_PREDICTION_TAB = 'demand';
+const activeTab = ref(DAILY_PLANS_TAB);
 
 const canOpenExecuteWithReplay = computed(
   () => Boolean(infrastructurePlan.value?.executionRequestJson?.trim().length),
@@ -117,7 +143,13 @@ const loadFailed = ref(false);
 const title = ref(label('infrastructurePlan.show.title', 'Detalle del plan de infraestructura'));
 
 const executionPending = computed(
-  () => infrastructurePlan.value?.isExecutionRunning() ?? false,
+  () => infrastructurePlan.value?.isExecutionInProgress() ?? false,
+);
+
+const executionPendingMessage = computed(() =>
+  infrastructurePlan.value?.executionState === InfrastructurePlanExecutionState.QUEUED
+    ? label('infrastructurePlan.show.execution.queued', 'This plan is queued. Return to the list and wait until it finishes.')
+    : label('infrastructurePlan.show.execution.running', 'This plan is still executing. Refresh the list to see when it finishes.'),
 );
 
 const executionFailed = computed(
@@ -141,8 +173,14 @@ const loadPlan = async (id: string) => {
   }
   loading.value = true;
   loadFailed.value = false;
+  activeTab.value = DAILY_PLANS_TAB;
   await infrastructurePlanStore.getInfrastructurePlanById(id);
   loadFailed.value = !infrastructurePlan.value;
+  if (infrastructurePlan.value?.executionState === InfrastructurePlanExecutionState.COMPLETED) {
+    await infrastructurePlanStore.getDemandPrediction(id);
+  } else {
+    infrastructurePlanStore.demandPrediction = null;
+  }
   setTitle();
   loading.value = false;
 };

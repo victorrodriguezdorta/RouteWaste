@@ -125,7 +125,9 @@
         "invalidJsonFile": "Archivo JSON no válido",
         "invalidJsonFileWithDetail": "Archivo JSON no válido: {detail}",
         "failedToFetch": "No se pudo contactar con el servidor. Comprueba la conexión e inténtalo de nuevo.",
-        "networkError": "Se produjo un error de red. Inténtalo de nuevo."
+        "networkError": "Se produjo un error de red. Inténtalo de nuevo.",
+        "demandDispatchFailed": "El servicio de predicción de demanda no está disponible: inténtalo más tarde",
+        "algorithmDispatchFailed": "El ejecutor del algoritmo no está disponible: inténtalo más tarde"
       },
       "store": {
         "invalidVehicleData": "Datos de vehículo no válidos",
@@ -488,6 +490,7 @@
           "obsolete": "Obsoleto"
         },
         "execution": {
+          "queued": "En cola",
           "running": "Ejecutando",
           "failed": "Fallido"
         },
@@ -513,6 +516,7 @@
       "title": "Detalle del plan de infraestructura",
       "loading": "Cargando plan de infraestructura...",
       "execution": {
+        "queued": "Este plan está en cola. Vuelve a la lista y espera a que finalice.",
         "running": "Este plan sigue ejecutándose. Vuelve a la lista y espera a que finalice.",
         "failed": "La ejecución del algoritmo falló para este plan."
       },
@@ -536,6 +540,7 @@
           "averagePickupTimeMinutes": "Tiempo Promedio de Recogida (min)",
           "collectionStartTime": "Hora de Inicio de Jornada",
           "averageTransferTimeMinutes": "Tiempo Promedio de Traslado (min)",
+          "maxDailyDistanceKilometers": "Distancia máxima diaria por camión",
           "greedyWeights": "Pesos Greedy",
           "distanceWeight": "Distancia",
           "fillWeight": "Llenado",
@@ -641,6 +646,69 @@
             "noData": "Sin datos"
           }
         }
+      },
+      "tabs": {
+        "dailyPlans": "Planes diarios",
+        "demandPrediction": "Predicción de demanda"
+      }
+    },
+    "demandPrediction": {
+      "appliedContainers": "Contenedores con demanda prevista",
+      "coveredPopulation": "Población cubierta",
+      "executionDemand": "Demanda diaria en la ejecución",
+      "litersPerDay": "L/día",
+      "parameters": "Parámetros",
+      "parametersValue": "Radio {radius} m · {subdivisions}×{subdivisions} · {rate} L/hab/día",
+      "note": "La demanda de los contenedores no se modifica: la prevista solo se usó en esta ejecución del algoritmo. La predicción trata todos los contenedores por igual, sin distinguir tipos de residuo.",
+      "filters": {
+        "name": "Buscar por nombre",
+        "wasteTypes": "Tipos de residuo",
+        "statuses": "Estado",
+        "all": "Todos",
+        "clear": "Quitar filtros"
+      },
+      "showRegions": "Regiones de Voronoi",
+      "showHeatmap": "Mapa de calor",
+      "dataset": "Datos: {name} (celdas de {size} m)",
+      "mapLabel": "Mapa de la predicción de demanda: población por celda, regiones de Voronoi y contenedores",
+      "legend": {
+        "population": "Habitantes por celda",
+        "outsideRadius": "Fuera del radio de cualquier contenedor",
+        "region": "Región de Voronoi (recortada a {radius} m)",
+        "container": "Contenedor",
+        "outOfCoverage": "Fuera de cobertura del mapa",
+        "selected": "Seleccionado",
+        "filteredRegion": "Región sin contenedores visibles (filtrados)"
+      },
+      "table": {
+        "title": "Demanda por contenedor",
+        "shown": "Mostrando {shown} de {total} contenedores · {demand} L/día en la ejecución",
+        "container": "Contenedor",
+        "wasteType": "Tipo",
+        "capacity": "Capacidad (L)",
+        "share": "Reparto",
+        "population": "Habitantes",
+        "previous": "Actual (L/día)",
+        "predicted": "Prevista (L/día)",
+        "status": "Estado",
+        "empty": "Ningún contenedor coincide con los filtros"
+      },
+      "status": {
+        "applied": "Prevista aplicada",
+        "unchanged": "Sin cambios",
+        "outOfCoverage": "Fuera de cobertura"
+      },
+      "tooltip": {
+        "population": "{value} habitantes",
+        "demand": "{value} L/día",
+        "change": "{previous} → {predicted} L/día",
+        "share": "Reparto por capacidad: {value}",
+        "cell": "{value} habitantes en la celda",
+        "assignedTo": "Asignada a: {names}"
+      },
+      "warnings": {
+        "outOfCoverage": "{count} contenedor(es) quedan fuera de la zona del mapa de población: la ejecución usó su demanda actual.",
+        "noPopulation": "{count} contenedor(es) no tienen habitantes en {radius} m: su demanda prevista es 0."
       }
     }
   },
@@ -704,6 +772,11 @@
         "averageTransferTime": "Tiempo Promedio de Traslado (minutos)",
         "averageTransferTimePlaceholder": "Ej: 10",
         "averageTransferTimeError": "El tiempo de traslado no puede ser negativo",
+        "maxDailyDistance": "Distancia máxima diaria por camión",
+        "maxDailyDistancePlaceholder": "Ej: 19",
+        "maxDailyDistanceUnit": "km",
+        "maxDailyDistanceError": "Debe ser mayor que 0 y como máximo {max} km",
+        "maxDailyDistanceHint": "En línea recta, incluida la vuelta a la instalación (por carretera, unas 1,3 veces más). El camión descarga tantas veces como necesite.",
         "greedyWeights": "Pesos de Puntuación Greedy",
         "distanceWeight": "Distancia",
         "fillWeight": "Llenado",
@@ -717,7 +790,24 @@
         "noContainersSelected": "No hay contenedores seleccionados",
         "days": "días",
         "minutes": "minutos",
-        "jsonPreview": "JSON a enviar al backend:"
+        "jsonPreview": "JSON a enviar al backend:",
+        "demandPrediction": {
+          "enable": "Predecir la demanda diaria con el mapa de calor de población",
+          "hint": "Antes de ejecutar el algoritmo, el servicio de demanda reparte la población de la rejilla entre todos los contenedores seleccionados, sin distinguir tipos de residuo (Voronoi discreto recortado por el radio). La demanda prevista solo se usa en esta ejecución: los contenedores no se modifican.",
+          "radius": "Radio de captación",
+          "radiusError": "El radio debe estar entre 1 y 10000 m",
+          "radiusHint": "Distancia máxima que recorre un habitante hasta su contenedor",
+          "subdivisions": "Subdivisiones por celda",
+          "subdivisionsError": "Debe ser un entero entre 1 y 10",
+          "subdivisionsHint": "Divide cada celda de 250 m en n×n puntos para afinar el reparto (1 = sin subdividir)",
+          "rate": "Generación por habitante",
+          "rateUnit": "L/hab/día",
+          "rateError": "Debe estar entre 0 y 1000 L/hab/día",
+          "rateHint": "Residuos mezclados, como si no se reciclara (por defecto {rate} L/hab/día)",
+          "summaryLabel": "Predicción de demanda",
+          "summaryEnabled": "Activada: radio {radius} m, {subdivisions} subdivisión(es) por celda, {rate} L/hab/día",
+          "summaryDisabled": "Desactivada (se usa la demanda actual de los contenedores)"
+        }
       }
     }
   },

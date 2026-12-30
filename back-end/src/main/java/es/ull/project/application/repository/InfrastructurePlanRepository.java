@@ -1,6 +1,8 @@
 package es.ull.project.application.repository;
 
 import es.ull.project.domain.entity.InfrastructurePlan;
+import es.ull.project.domain.enumerate.InfrastructurePlanExecutionState;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,4 +89,13 @@ public interface InfrastructurePlanRepository {
      * @return matching plans (empty when none or {@code entityId} is null)
      */
     List<InfrastructurePlan> findPlansReferencingEntityInExecutionRequest(UUID entityId);
+
+    /**
+     * Finds plans whose execution is in one of the given states, with their summary fields only
+     * (identifier, executedAt, states...): used to find executions in progress.
+     *
+     * @param states execution states to match
+     * @return matching plans (summary fields only; do not save them back)
+     */
+    List<InfrastructurePlan> findByExecutionStates(Collection<InfrastructurePlanExecutionState> states);
 }

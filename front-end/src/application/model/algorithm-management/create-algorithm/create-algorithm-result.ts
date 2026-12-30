@@ -6,7 +6,7 @@ export interface CreateAlgorithmResult {
     /** Backend execution status. */
     status: 'success' | 'error' | 'accepted';
 
-    /** Lifecycle state when status is accepted (RUNNING, COMPLETED, FAILED). */
+    /** Lifecycle state when status is accepted (QUEUED, RUNNING, COMPLETED, FAILED). */
     executionState?: string;
 
     /** Human-readable backend message. */

@@ -1,0 +1,2604 @@
+{
+  "containers": [
+    {
+      "name": "SIM1-001 María Jiménez",
+      "location": {
+        "latitude": 28.493528,
+        "longitude": -16.227188,
+        "postalAddress": "María Jiménez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C001"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1330,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-002 Valleseco",
+      "location": {
+        "latitude": 28.489958,
+        "longitude": -16.239229,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C002"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1170,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-003 Valleseco",
+      "location": {
+        "latitude": 28.486445,
+        "longitude": -16.238381,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C003"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 540,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-004 Los Campitos",
+      "location": {
+        "latitude": 28.484747,
+        "longitude": -16.262481,
+        "postalAddress": "Los Campitos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C004"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 940,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-005 Valleseco",
+      "location": {
+        "latitude": 28.484701,
+        "longitude": -16.246308,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C005"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-006 Valleseco",
+      "location": {
+        "latitude": 28.484724,
+        "longitude": -16.23887,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C006"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-007 Valleseco",
+      "location": {
+        "latitude": 28.483863,
+        "longitude": -16.243502,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C007"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 3460,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-008 Valleseco",
+      "location": {
+        "latitude": 28.482836,
+        "longitude": -16.245692,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C008"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1820,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-009 Salamanca",
+      "location": {
+        "latitude": 28.481031,
+        "longitude": -16.256419,
+        "postalAddress": "Salamanca, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C009"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1020,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-010 Valleseco",
+      "location": {
+        "latitude": 28.481143,
+        "longitude": -16.242521,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C010"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1120,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-011 El Toscal",
+      "location": {
+        "latitude": 28.480263,
+        "longitude": -16.247782,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C011"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 510,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-012 El Toscal",
+      "location": {
+        "latitude": 28.480059,
+        "longitude": -16.245082,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C012"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-013 El Toscal",
+      "location": {
+        "latitude": 28.477057,
+        "longitude": -16.249766,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C013"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1350,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-014 Salamanca",
+      "location": {
+        "latitude": 28.475878,
+        "longitude": -16.253307,
+        "postalAddress": "Salamanca, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C014"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1400,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-015 Ifara",
+      "location": {
+        "latitude": 28.474878,
+        "longitude": -16.264475,
+        "postalAddress": "Ifara, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C015"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 740,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-016 El Toscal",
+      "location": {
+        "latitude": 28.474634,
+        "longitude": -16.251981,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C016"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2270,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-017 El Toscal",
+      "location": {
+        "latitude": 28.474634,
+        "longitude": -16.251961,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C017"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1890,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-018 El Toscal",
+      "location": {
+        "latitude": 28.475468,
+        "longitude": -16.249546,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C018"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-019 Vistabella",
+      "location": {
+        "latitude": 28.473567,
+        "longitude": -16.277979,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C019"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 2950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-020 Vistabella",
+      "location": {
+        "latitude": 28.474277,
+        "longitude": -16.274159,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C020"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1540,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-021 Vistabella",
+      "location": {
+        "latitude": 28.474209,
+        "longitude": -16.27187,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C021"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1820,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-022 El Toscal",
+      "location": {
+        "latitude": 28.474489,
+        "longitude": -16.248172,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C022"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-023 Vistabella",
+      "location": {
+        "latitude": 28.473333,
+        "longitude": -16.275308,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C023"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 650,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-024 Vistabella",
+      "location": {
+        "latitude": 28.473281,
+        "longitude": -16.269849,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C024"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 550,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-025 Salamanca",
+      "location": {
+        "latitude": 28.472834,
+        "longitude": -16.25513,
+        "postalAddress": "Salamanca, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C025"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1260,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-026 El Toscal",
+      "location": {
+        "latitude": 28.473377,
+        "longitude": -16.250887,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C026"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1750,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-027 El Toscal",
+      "location": {
+        "latitude": 28.473377,
+        "longitude": -16.250866,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C027"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2320,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-028 El Toscal",
+      "location": {
+        "latitude": 28.472744,
+        "longitude": -16.247663,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C028"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1540,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-029 García Escámez",
+      "location": {
+        "latitude": 28.471798,
+        "longitude": -16.281748,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C029"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 400,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-030 García Escámez",
+      "location": {
+        "latitude": 28.472091,
+        "longitude": -16.279828,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C030"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1450,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-031 Vistabella",
+      "location": {
+        "latitude": 28.472064,
+        "longitude": -16.277162,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C031"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1370,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-032 Vistabella",
+      "location": {
+        "latitude": 28.472081,
+        "longitude": -16.272505,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C032"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1710,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-033 Vistabella",
+      "location": {
+        "latitude": 28.471954,
+        "longitude": -16.266611,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C033"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1250,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-034 Los Hoteles",
+      "location": {
+        "latitude": 28.471596,
+        "longitude": -16.264346,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C034"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1220,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-035 Salamanca",
+      "location": {
+        "latitude": 28.472243,
+        "longitude": -16.256517,
+        "postalAddress": "Salamanca, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C035"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1350,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-036 El Toscal",
+      "location": {
+        "latitude": 28.471873,
+        "longitude": -16.250492,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C036"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 4110,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-037 Vistabella",
+      "location": {
+        "latitude": 28.471283,
+        "longitude": -16.275837,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C037"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1420,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-038 Vistabella",
+      "location": {
+        "latitude": 28.471096,
+        "longitude": -16.273947,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C038"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 4040,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-039 El Toscal",
+      "location": {
+        "latitude": 28.470939,
+        "longitude": -16.252609,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C039"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1200,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-040 El Toscal",
+      "location": {
+        "latitude": 28.471177,
+        "longitude": -16.247467,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C040"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1360,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-041 García Escámez",
+      "location": {
+        "latitude": 28.46967,
+        "longitude": -16.280688,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C041"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1130,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-042 Vistabella",
+      "location": {
+        "latitude": 28.470208,
+        "longitude": -16.277542,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C042"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1810,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-043 Vistabella",
+      "location": {
+        "latitude": 28.470338,
+        "longitude": -16.271489,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C043"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2310,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-044 Vistabella",
+      "location": {
+        "latitude": 28.470338,
+        "longitude": -16.271469,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C044"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1380,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-045 Vistabella",
+      "location": {
+        "latitude": 28.470377,
+        "longitude": -16.269259,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C045"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 600,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-046 Los Hoteles",
+      "location": {
+        "latitude": 28.469531,
+        "longitude": -16.262748,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C046"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 790,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-047 Los Hoteles",
+      "location": {
+        "latitude": 28.469531,
+        "longitude": -16.262728,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C047"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1630,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-048 Duggi",
+      "location": {
+        "latitude": 28.470299,
+        "longitude": -16.254931,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C048"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1930,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-049 Centro",
+      "location": {
+        "latitude": 28.469859,
+        "longitude": -16.247862,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C049"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 720,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-050 García Escámez",
+      "location": {
+        "latitude": 28.469386,
+        "longitude": -16.278849,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C050"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 650,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-051 Vistabella",
+      "location": {
+        "latitude": 28.469305,
+        "longitude": -16.272951,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C051"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1160,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-052 Vistabella",
+      "location": {
+        "latitude": 28.46905,
+        "longitude": -16.266043,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C052"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 670,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-053 Los Hoteles",
+      "location": {
+        "latitude": 28.469239,
+        "longitude": -16.258275,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C053"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1400,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-054 Centro",
+      "location": {
+        "latitude": 28.469111,
+        "longitude": -16.251481,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C054"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 2840,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-055 Centro",
+      "location": {
+        "latitude": 28.469012,
+        "longitude": -16.249675,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C055"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2180,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-056 García Escámez",
+      "location": {
+        "latitude": 28.467992,
+        "longitude": -16.284653,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C056"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 680,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-057 García Escámez",
+      "location": {
+        "latitude": 28.468407,
+        "longitude": -16.282369,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C057"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 2750,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-058 Vistabella",
+      "location": {
+        "latitude": 28.46829,
+        "longitude": -16.270908,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C058"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2340,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-059 Vistabella",
+      "location": {
+        "latitude": 28.46829,
+        "longitude": -16.270888,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C059"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-060 Vistabella",
+      "location": {
+        "latitude": 28.468003,
+        "longitude": -16.26438,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C060"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 750,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-061 Los Hoteles",
+      "location": {
+        "latitude": 28.468113,
+        "longitude": -16.262407,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C061"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2280,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-062 Los Hoteles",
+      "location": {
+        "latitude": 28.468113,
+        "longitude": -16.262387,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C062"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 830,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-063 Los Hoteles",
+      "location": {
+        "latitude": 28.468272,
+        "longitude": -16.259986,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C063"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1820,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-064 Los Hoteles",
+      "location": {
+        "latitude": 28.468272,
+        "longitude": -16.259965,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C064"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1660,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-065 Duggi",
+      "location": {
+        "latitude": 28.467961,
+        "longitude": -16.254937,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C065"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1510,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-066 Centro",
+      "location": {
+        "latitude": 28.467848,
+        "longitude": -16.246777,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C066"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 900,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-067 García Escámez",
+      "location": {
+        "latitude": 28.467392,
+        "longitude": -16.278076,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C067"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1220,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-068 Vistabella",
+      "location": {
+        "latitude": 28.467294,
+        "longitude": -16.272461,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C068"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 770,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-069 Vistabella",
+      "location": {
+        "latitude": 28.467294,
+        "longitude": -16.27244,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C069"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 730,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-070 Vistabella",
+      "location": {
+        "latitude": 28.467229,
+        "longitude": -16.267784,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C070"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2160,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-071 Los Hoteles",
+      "location": {
+        "latitude": 28.466686,
+        "longitude": -16.260115,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C071"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1630,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-072 Los Hoteles",
+      "location": {
+        "latitude": 28.466686,
+        "longitude": -16.260094,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C072"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1560,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-073 Duggi",
+      "location": {
+        "latitude": 28.466947,
+        "longitude": -16.25701,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C073"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-074 Duggi",
+      "location": {
+        "latitude": 28.466947,
+        "longitude": -16.256989,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C074"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 860,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-075 Centro",
+      "location": {
+        "latitude": 28.466966,
+        "longitude": -16.251891,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C075"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1420,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-076 Centro",
+      "location": {
+        "latitude": 28.467214,
+        "longitude": -16.249361,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C076"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 2930,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-077 García Escámez",
+      "location": {
+        "latitude": 28.466339,
+        "longitude": -16.283773,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C077"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-078 García Escámez",
+      "location": {
+        "latitude": 28.46626,
+        "longitude": -16.280948,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C078"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1520,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-079 García Escámez",
+      "location": {
+        "latitude": 28.465676,
+        "longitude": -16.278665,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C079"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1700,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-080 Barrio de la Salud",
+      "location": {
+        "latitude": 28.466044,
+        "longitude": -16.27451,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C080"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1770,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-081 Barrio de la Salud",
+      "location": {
+        "latitude": 28.466027,
+        "longitude": -16.270556,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C081"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2100,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-082 Barrio de la Salud",
+      "location": {
+        "latitude": 28.466027,
+        "longitude": -16.270535,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C082"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1710,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-083 Barrio de la Salud",
+      "location": {
+        "latitude": 28.465726,
+        "longitude": -16.266822,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C083"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1720,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-084 Duggi",
+      "location": {
+        "latitude": 28.466096,
+        "longitude": -16.253504,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C084"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1700,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-085 García Escámez",
+      "location": {
+        "latitude": 28.464828,
+        "longitude": -16.285773,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C085"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1990,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-086 Barrio de la Salud",
+      "location": {
+        "latitude": 28.464725,
+        "longitude": -16.271825,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C086"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1480,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-087 Barrio de la Salud",
+      "location": {
+        "latitude": 28.465088,
+        "longitude": -16.269255,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C087"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 770,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-088 Barrio de la Salud",
+      "location": {
+        "latitude": 28.465088,
+        "longitude": -16.269235,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C088"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-089 Barrio de la Salud",
+      "location": {
+        "latitude": 28.46524,
+        "longitude": -16.265059,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C089"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1960,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-090 Los Hoteles",
+      "location": {
+        "latitude": 28.465161,
+        "longitude": -16.262587,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C090"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 660,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-091 Duggi",
+      "location": {
+        "latitude": 28.465009,
+        "longitude": -16.256292,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C091"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 530,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-092 García Escámez",
+      "location": {
+        "latitude": 28.463893,
+        "longitude": -16.275493,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C092"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-093 Buenos Aires",
+      "location": {
+        "latitude": 28.463536,
+        "longitude": -16.26315,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C093"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1690,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-094 Buenos Aires",
+      "location": {
+        "latitude": 28.464043,
+        "longitude": -16.260868,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C094"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1420,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-095 Duggi",
+      "location": {
+        "latitude": 28.463667,
+        "longitude": -16.258919,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C095"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 670,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-096 Duggi",
+      "location": {
+        "latitude": 28.463797,
+        "longitude": -16.255492,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C096"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1890,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-097 Duggi",
+      "location": {
+        "latitude": 28.464451,
+        "longitude": -16.253428,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C097"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1430,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-098 García Escámez",
+      "location": {
+        "latitude": 28.463097,
+        "longitude": -16.287773,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C098"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1170,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-099 García Escámez",
+      "location": {
+        "latitude": 28.462875,
+        "longitude": -16.285423,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C099"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1430,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-100 Barrio de la Salud",
+      "location": {
+        "latitude": 28.463497,
+        "longitude": -16.269352,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C100"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1630,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-101 Duggi",
+      "location": {
+        "latitude": 28.463089,
+        "longitude": -16.253982,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C101"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 560,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-102 García Escámez",
+      "location": {
+        "latitude": 28.462162,
+        "longitude": -16.28246,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C102"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-103 Tío Pino",
+      "location": {
+        "latitude": 28.461974,
+        "longitude": -16.274648,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C103"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1460,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-104 Barrio de la Salud",
+      "location": {
+        "latitude": 28.462191,
+        "longitude": -16.271789,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C104"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2360,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-105 Barrio de la Salud",
+      "location": {
+        "latitude": 28.4619,
+        "longitude": -16.268183,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C105"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 880,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-106 Buenos Aires",
+      "location": {
+        "latitude": 28.461976,
+        "longitude": -16.261333,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C106"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1550,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-107 Cabo Llanos",
+      "location": {
+        "latitude": 28.462311,
+        "longitude": -16.257548,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C107"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2180,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-108 Cabo Llanos",
+      "location": {
+        "latitude": 28.462311,
+        "longitude": -16.257528,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C108"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-109 Cabo Llanos",
+      "location": {
+        "latitude": 28.462137,
+        "longitude": -16.252886,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C109"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2090,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-110 Centro",
+      "location": {
+        "latitude": 28.461691,
+        "longitude": -16.250282,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C110"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1140,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-111 García Escámez",
+      "location": {
+        "latitude": 28.461085,
+        "longitude": -16.28644,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C111"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1340,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-112 Barrio de la Salud",
+      "location": {
+        "latitude": 28.461093,
+        "longitude": -16.270037,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C112"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2050,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-113 Barrio de la Salud",
+      "location": {
+        "latitude": 28.461093,
+        "longitude": -16.270016,
+        "postalAddress": "Barrio de la Salud, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C113"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 670,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-114 Buenos Aires",
+      "location": {
+        "latitude": 28.461392,
+        "longitude": -16.263823,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C114"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2530,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-115 Buenos Aires",
+      "location": {
+        "latitude": 28.461392,
+        "longitude": -16.263803,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C115"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1360,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-116 Cabo Llanos",
+      "location": {
+        "latitude": 28.460895,
+        "longitude": -16.260195,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C116"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1870,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-117 Cabo Llanos",
+      "location": {
+        "latitude": 28.461478,
+        "longitude": -16.258811,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C117"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2330,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-118 Cabo Llanos",
+      "location": {
+        "latitude": 28.461478,
+        "longitude": -16.258791,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C118"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1630,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-119 Cabo Llanos",
+      "location": {
+        "latitude": 28.460685,
+        "longitude": -16.257496,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C119"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 4040,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-120 Cabo Llanos",
+      "location": {
+        "latitude": 28.460685,
+        "longitude": -16.257475,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C120"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 710,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-121 García Escámez",
+      "location": {
+        "latitude": 28.459648,
+        "longitude": -16.286579,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C121"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1420,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-122 García Escámez",
+      "location": {
+        "latitude": 28.460467,
+        "longitude": -16.281054,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C122"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 430,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-123 Buenos Aires",
+      "location": {
+        "latitude": 28.460188,
+        "longitude": -16.262422,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C123"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 790,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-124 Buenos Aires",
+      "location": {
+        "latitude": 28.460188,
+        "longitude": -16.262402,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C124"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1690,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-125 Cabo Llanos",
+      "location": {
+        "latitude": 28.460284,
+        "longitude": -16.255792,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C125"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1490,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-126 Ofra",
+      "location": {
+        "latitude": 28.45888,
+        "longitude": -16.285296,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C126"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1410,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-127 Tío Pino",
+      "location": {
+        "latitude": 28.458965,
+        "longitude": -16.275489,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C127"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1770,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-128 Tío Pino",
+      "location": {
+        "latitude": 28.459324,
+        "longitude": -16.272737,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C128"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1760,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-129 Somosierra",
+      "location": {
+        "latitude": 28.458866,
+        "longitude": -16.270858,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C129"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2000,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-130 Buenos Aires",
+      "location": {
+        "latitude": 28.459098,
+        "longitude": -16.266904,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C130"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1970,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-131 Buenos Aires",
+      "location": {
+        "latitude": 28.459372,
+        "longitude": -16.264945,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C131"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2100,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-132 Somosierra",
+      "location": {
+        "latitude": 28.457808,
+        "longitude": -16.272415,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C132"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 710,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-133 Buenos Aires",
+      "location": {
+        "latitude": 28.458296,
+        "longitude": -16.262188,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C133"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 690,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-134 Cabo Llanos",
+      "location": {
+        "latitude": 28.457912,
+        "longitude": -16.259157,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C134"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1230,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-135 Cabo Llanos",
+      "location": {
+        "latitude": 28.458123,
+        "longitude": -16.256675,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C135"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 650,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-136 Ofra",
+      "location": {
+        "latitude": 28.457076,
+        "longitude": -16.281537,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C136"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 610,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-137 Buenos Aires",
+      "location": {
+        "latitude": 28.457419,
+        "longitude": -16.266827,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C137"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 730,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-138 Buenos Aires",
+      "location": {
+        "latitude": 28.457249,
+        "longitude": -16.264413,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C138"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 490,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-139 Ofra",
+      "location": {
+        "latitude": 28.455931,
+        "longitude": -16.280509,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C139"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1610,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-140 Somosierra",
+      "location": {
+        "latitude": 28.456058,
+        "longitude": -16.271301,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C140"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1150,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-141 Somosierra",
+      "location": {
+        "latitude": 28.456484,
+        "longitude": -16.268026,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C141"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 3950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-142 Cabo Llanos",
+      "location": {
+        "latitude": 28.456384,
+        "longitude": -16.258384,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C142"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1470,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-143 Cabo Llanos",
+      "location": {
+        "latitude": 28.455663,
+        "longitude": -16.255752,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C143"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 650,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-144 Ofra",
+      "location": {
+        "latitude": 28.455132,
+        "longitude": -16.288314,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C144"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1370,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-145 Ofra",
+      "location": {
+        "latitude": 28.455474,
+        "longitude": -16.286021,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C145"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2630,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-146 Ofra",
+      "location": {
+        "latitude": 28.455474,
+        "longitude": -16.286,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C146"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1380,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-147 Ofra",
+      "location": {
+        "latitude": 28.455303,
+        "longitude": -16.282759,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C147"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1530,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-148 Somosierra",
+      "location": {
+        "latitude": 28.45495,
+        "longitude": -16.274266,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C148"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1440,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-149 Cabo Llanos",
+      "location": {
+        "latitude": 28.45486,
+        "longitude": -16.25855,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C149"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 370,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-150 Ofra",
+      "location": {
+        "latitude": 28.45385,
+        "longitude": -16.286332,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C150"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 550,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-151 Ofra",
+      "location": {
+        "latitude": 28.45385,
+        "longitude": -16.286312,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C151"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1490,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-152 Ofra",
+      "location": {
+        "latitude": 28.45394,
+        "longitude": -16.28457,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C152"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1020,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-153 Ofra",
+      "location": {
+        "latitude": 28.454104,
+        "longitude": -16.28149,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C153"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 580,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-154 Ofra",
+      "location": {
+        "latitude": 28.454065,
+        "longitude": -16.27857,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C154"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1200,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-155 Tío Pino",
+      "location": {
+        "latitude": 28.453606,
+        "longitude": -16.276224,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C155"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1520,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-156 Ofra",
+      "location": {
+        "latitude": 28.452534,
+        "longitude": -16.286977,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C156"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 730,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-157 Ofra",
+      "location": {
+        "latitude": 28.452534,
+        "longitude": -16.286956,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C157"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 800,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-158 Ofra",
+      "location": {
+        "latitude": 28.452558,
+        "longitude": -16.282254,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C158"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1310,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-159 Somosierra",
+      "location": {
+        "latitude": 28.45291,
+        "longitude": -16.274382,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C159"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1340,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-160 Tíncer",
+      "location": {
+        "latitude": 28.452063,
+        "longitude": -16.289168,
+        "postalAddress": "Tíncer, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C160"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1970,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-161 Ofra",
+      "location": {
+        "latitude": 28.452021,
+        "longitude": -16.276733,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C161"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1760,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-162 Ofra",
+      "location": {
+        "latitude": 28.451076,
+        "longitude": -16.285745,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C162"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1520,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-163 Ofra",
+      "location": {
+        "latitude": 28.450368,
+        "longitude": -16.287219,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C163"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1190,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-164 Ofra",
+      "location": {
+        "latitude": 28.447013,
+        "longitude": -16.283078,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C164"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1130,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-165 Tíncer",
+      "location": {
+        "latitude": 28.445879,
+        "longitude": -16.290554,
+        "postalAddress": "Tíncer, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C165"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1140,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-166 Tíncer",
+      "location": {
+        "latitude": 28.444517,
+        "longitude": -16.289709,
+        "postalAddress": "Tíncer, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C166"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 2790,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-167 El Sobradillo",
+      "location": {
+        "latitude": 28.438671,
+        "longitude": -16.296622,
+        "postalAddress": "El Sobradillo, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C167"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 640,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-168 El Sobradillo",
+      "location": {
+        "latitude": 28.439013,
+        "longitude": -16.295113,
+        "postalAddress": "El Sobradillo, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C168"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 650,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-169 Tíncer",
+      "location": {
+        "latitude": 28.438857,
+        "longitude": -16.285278,
+        "postalAddress": "Tíncer, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C169"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 400,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-170 El Sobradillo",
+      "location": {
+        "latitude": 28.437125,
+        "longitude": -16.296144,
+        "postalAddress": "El Sobradillo, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C170"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1190,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-171 El Sobradillo",
+      "location": {
+        "latitude": 28.43385,
+        "longitude": -16.284342,
+        "postalAddress": "El Sobradillo, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C171"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 350,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-172 La Gallega",
+      "location": {
+        "latitude": 28.430915,
+        "longitude": -16.306573,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C172"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 940,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-173 La Gallega",
+      "location": {
+        "latitude": 28.42976,
+        "longitude": -16.309009,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C173"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1180,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-174 La Gallega",
+      "location": {
+        "latitude": 28.427929,
+        "longitude": -16.30879,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C174"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1700,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-175 La Gallega",
+      "location": {
+        "latitude": 28.427972,
+        "longitude": -16.297864,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C175"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 360,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-176 La Gallega",
+      "location": {
+        "latitude": 28.426843,
+        "longitude": -16.305744,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C176"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1760,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-177 Santa María del Mar",
+      "location": {
+        "latitude": 28.426132,
+        "longitude": -16.310683,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C177"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 570,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-178 La Gallega",
+      "location": {
+        "latitude": 28.425721,
+        "longitude": -16.300573,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C178"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1310,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-179 Santa María del Mar",
+      "location": {
+        "latitude": 28.425194,
+        "longitude": -16.312429,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C179"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 340,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-180 Santa María del Mar",
+      "location": {
+        "latitude": 28.425077,
+        "longitude": -16.30816,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C180"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1190,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-181 La Gallega",
+      "location": {
+        "latitude": 28.425307,
+        "longitude": -16.304606,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C181"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1320,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-182 La Gallega",
+      "location": {
+        "latitude": 28.425411,
+        "longitude": -16.302514,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C182"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1800,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-183 La Gallega",
+      "location": {
+        "latitude": 28.425411,
+        "longitude": -16.302494,
+        "postalAddress": "La Gallega, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C183"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 730,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-184 Añaza",
+      "location": {
+        "latitude": 28.42477,
+        "longitude": -16.297498,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C184"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 790,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-185 Santa María del Mar",
+      "location": {
+        "latitude": 28.423682,
+        "longitude": -16.305558,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C185"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 760,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-186 Santa María del Mar",
+      "location": {
+        "latitude": 28.423978,
+        "longitude": -16.302326,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C186"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 740,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-187 Santa María del Mar",
+      "location": {
+        "latitude": 28.423978,
+        "longitude": -16.302306,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C187"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 2450,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-188 Santa María del Mar",
+      "location": {
+        "latitude": 28.423153,
+        "longitude": -16.307171,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C188"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 800,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-189 Añaza",
+      "location": {
+        "latitude": 28.422822,
+        "longitude": -16.301051,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C189"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 740,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-190 Añaza",
+      "location": {
+        "latitude": 28.422822,
+        "longitude": -16.30103,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C190"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1690,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-191 Añaza",
+      "location": {
+        "latitude": 28.423488,
+        "longitude": -16.299515,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C191"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1790,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-192 Añaza",
+      "location": {
+        "latitude": 28.423264,
+        "longitude": -16.2969,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C192"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-193 Santa María del Mar",
+      "location": {
+        "latitude": 28.421555,
+        "longitude": -16.303202,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C193"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 750,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-194 Añaza",
+      "location": {
+        "latitude": 28.421932,
+        "longitude": -16.298635,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C194"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1200,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-195 Santa María del Mar",
+      "location": {
+        "latitude": 28.418828,
+        "longitude": -16.305577,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C195"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1210,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-196 Santa María del Mar",
+      "location": {
+        "latitude": 28.418171,
+        "longitude": -16.307596,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C196"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1020,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-197 Santa María del Mar",
+      "location": {
+        "latitude": 28.41663,
+        "longitude": -16.307953,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C197"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1560,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-198 Santa María del Mar",
+      "location": {
+        "latitude": 28.416643,
+        "longitude": -16.304926,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C198"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 930,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-199 Añaza",
+      "location": {
+        "latitude": 28.417428,
+        "longitude": -16.301904,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C199"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1350,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "SIM1-200 Barranco Grande",
+      "location": {
+        "latitude": 28.412599,
+        "longitude": -16.312605,
+        "postalAddress": "Barranco Grande, Santa Cruz de Tenerife",
+        "gisReference": "SIM1-C200"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1600,
+      "serviceZone": "NEIGHBORHOOD"
+    }
+  ]
+}

@@ -8,8 +8,10 @@ const INFRASTRUCTURE_PLAN_EXECUTION_I18N_PREFIX = 'infrastructurePlan.list.table
 
 /**
  * Lifecycle state of an infrastructure plan while the delivery algorithm runs.
+ * QUEUED: accepted and waiting for a free algorithm worker; RUNNING: being solved.
  */
 export enum InfrastructurePlanExecutionState {
+  QUEUED = 'QUEUED',
   RUNNING = 'RUNNING',
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
@@ -26,6 +28,9 @@ export function infrastructurePlanExecutionStateFromString(
     return InfrastructurePlanExecutionState.COMPLETED;
   }
   const normalized = raw.trim().toUpperCase();
+  if (normalized === InfrastructurePlanExecutionState.QUEUED) {
+    return InfrastructurePlanExecutionState.QUEUED;
+  }
   if (normalized === InfrastructurePlanExecutionState.RUNNING) {
     return InfrastructurePlanExecutionState.RUNNING;
   }
@@ -35,11 +40,24 @@ export function infrastructurePlanExecutionStateFromString(
   return InfrastructurePlanExecutionState.COMPLETED;
 }
 
+/**
+ * Whether the algorithm has not finished yet for a plan in this state (QUEUED or RUNNING).
+ */
+export function isInfrastructurePlanExecutionInProgress(
+  state: InfrastructurePlanExecutionState | string | null | undefined,
+): boolean {
+  const value = typeof state === 'string' ? infrastructurePlanExecutionStateFromString(state) : state;
+  return value === InfrastructurePlanExecutionState.QUEUED
+    || value === InfrastructurePlanExecutionState.RUNNING;
+}
+
 /** Locale key segment under execution.* in i18n JSON. */
 export function infrastructurePlanExecutionStateLocaleKey(
   state: InfrastructurePlanExecutionState,
 ): string {
   switch (state) {
+    case InfrastructurePlanExecutionState.QUEUED:
+      return 'queued';
     case InfrastructurePlanExecutionState.RUNNING:
       return 'running';
     case InfrastructurePlanExecutionState.FAILED:
@@ -83,6 +101,8 @@ export function infrastructurePlanExecutionStateColor(
     : state;
 
   switch (value) {
+    case InfrastructurePlanExecutionState.QUEUED:
+      return 'info';
     case InfrastructurePlanExecutionState.RUNNING:
       return 'warning';
     case InfrastructurePlanExecutionState.FAILED:
@@ -95,7 +115,8 @@ export function infrastructurePlanExecutionStateColor(
 
 /**
  * Resolves chip color for the combined plan status shown in list/dashboard views.
- * Mirrors list UI rules: running validity, then failed execution, otherwise validity.
+ * Mirrors list UI rules: queued execution, running validity, then failed execution,
+ * otherwise validity.
  */
 export function infrastructurePlanPlanStatusChipColor(
   validityState: InfrastructurePlanValidityState | string,
@@ -104,18 +125,22 @@ export function infrastructurePlanPlanStatusChipColor(
   const validity = typeof validityState === 'string'
     ? infrastructurePlanValidityStateFromString(validityState)
     : validityState;
+  const execution = executionState == null
+    ? null
+    : (typeof executionState === 'string'
+      ? infrastructurePlanExecutionStateFromString(executionState)
+      : executionState);
+
+  if (execution === InfrastructurePlanExecutionState.QUEUED) {
+    return infrastructurePlanExecutionStateColor(execution)!;
+  }
 
   if (validity === InfrastructurePlanValidityState.RUNNING) {
     return infrastructurePlanValidityStateColor(validity);
   }
 
-  if (executionState != null) {
-    const execution = typeof executionState === 'string'
-      ? infrastructurePlanExecutionStateFromString(executionState)
-      : executionState;
-    if (execution === InfrastructurePlanExecutionState.FAILED) {
-      return infrastructurePlanExecutionStateColor(execution)!;
-    }
+  if (execution === InfrastructurePlanExecutionState.FAILED) {
+    return infrastructurePlanExecutionStateColor(execution)!;
   }
 
   return infrastructurePlanValidityStateColor(validity);

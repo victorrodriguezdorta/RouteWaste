@@ -1,0 +1,64 @@
+{
+  "vehicles": [
+    {
+      "name": "SIM1 Norte 1 - Carga lateral 26 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 10400,
+      "CapacityLiters": 26000,
+      "costPerKilometer": {
+        "amount": 1.4,
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "SIM1 Norte 2 - Carga lateral 26 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 10400,
+      "CapacityLiters": 26000,
+      "costPerKilometer": {
+        "amount": 1.4,
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "SIM1 Norte 3 - Carga trasera 20 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 8000,
+      "CapacityLiters": 20000,
+      "costPerKilometer": {
+        "amount": 1.2,
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "SIM1 Centro 1 - Carga lateral 26 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 10400,
+      "CapacityLiters": 26000,
+      "costPerKilometer": {
+        "amount": 1.4,
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "SIM1 Centro 2 - Carga trasera 20 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 8000,
+      "CapacityLiters": 20000,
+      "costPerKilometer": {
+        "amount": 1.2,
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "SIM1 Sur 1 - Carga trasera 20 m³",
+      "vehicleType": "COLLECTION_TRUCK",
+      "capacityKilograms": 8000,
+      "CapacityLiters": 20000,
+      "costPerKilometer": {
+        "amount": 1.2,
+        "currency": "EUR"
+      }
+    }
+  ]
+}

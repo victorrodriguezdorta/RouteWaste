@@ -27,6 +27,9 @@ Video DEMO: https://www.youtube.com/watch?v=jKH_b8NVqXg
 ![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
+
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
 ![Postman](https://img.shields.io/badge/Newman-FF6C37?style=for-the-badge&logo=postman&logoColor=white)
@@ -44,6 +47,7 @@ The project combines three layers:
 1. A Spring Boot back-end that exposes the domain model and REST API.
 2. A Vue 3 front-end that lets users manage entities and run the planning algorithm.
 3. A Java algorithm module that generates the collection plan and daily routes.
+4. An optional Python service that predicts the daily demand of each container from a population grid (discrete Voronoi diagram clipped by a radius) before the algorithm runs.
 
 The solution focuses on waste collection planning for a municipal or regional context: containers are assigned to the nearest facility, vehicles execute daily collection routes, and the final plan records costs, distances, collected waste, and container monitoring data.
 
@@ -54,6 +58,8 @@ The solution focuses on waste collection planning for a municipal or regional co
 | `back-end/` | Spring Boot REST API, domain model, MongoDB persistence, Swagger, and Docker support. |
 | `front-end/` | Vue 3 + TypeScript application for the user interface and E2E tests. |
 | `algorithm/` | Standalone Java planning engine used by the back-end to execute the optimization logic. |
+| `demand/` | Python worker that predicts the daily demand of the containers from the 250 m population grid of Tenerife ([documentation](demand/README.md)). |
+| `contract/` | Messaging contracts (AsyncAPI + JSON Schemas + examples) between the back-end and the algorithm and demand workers ([documentation](contract/README.md)). |
 | `observability/` | Grafana dashboard and provisioning for the optional observability stack ([documentation](observability/README.md)). |
 | `loadtest/` | Load test script for the algorithm execution endpoint (results go to `loadtest/results/`, ignored by git). |
 | `docs/` | Work log ([`DIARIO.md`](docs/DIARIO.md), Spanish) with every task, its decisions and final results. |
@@ -135,6 +141,8 @@ The core domain lives in `back-end/src/main/java/es/ull/project/domain/`. The ta
 | `averagePickupTimeMinutes` | `AveragePickupTimeMinutes` | No | Average time spent at each pickup. |
 | `executedAt` | `ExecutedAt` | No | Timestamp of the algorithm execution. |
 | `validityState` | `InfrastructurePlanValidityState` | Yes | Whether the plan still matches current master data. |
+| `executionState` | `InfrastructurePlanExecutionState` | Yes | Algorithm execution lifecycle: `QUEUED` (waiting for a worker), `RUNNING`, `COMPLETED` or `FAILED`. |
+| `failureReason` | `InfrastructurePlanFailureReason` | No | Why the execution failed (only when `FAILED`). |
 | `executionRequestJson` | `AlgorithmJsonPayload` | No | Snapshot of the execution request. |
 | `containerDailyStates` | `List<ContainerDailyState>` | No | Daily monitoring snapshots for containers. |
 
@@ -222,6 +230,7 @@ The algorithm works with:
 | Start time | Collection start time for daily routes. |
 | Pickup and transfer times | Time spent at each stop and between movements. |
 | Greedy weights | Distance and fill weights used by the scoring function. |
+| Maximum daily distance | Kilometres every vehicle may drive per day (straight-line, return to the facility included). Optional in the algorithm (missing = unlimited); the back-end sends 30 km when the request has none. |
 
 ### Phase 1 - Clusterization
 
@@ -232,10 +241,11 @@ Each container is assigned to the nearest facility. This produces a facility clu
 For each day, each facility cluster, and each vehicle assigned to that facility, the algorithm builds a route by repeating the following steps:
 
 1. Add the daily demand to every container in the cluster.
-2. Select the next collectable container using a greedy score.
+2. Select the next collectable container using a greedy score. A container is only a candidate if the vehicle can reach it and still drive back to the facility within the maximum daily distance (`driven + d(current, container) + d(container, facility) <= limit`).
 3. Collect as much waste as the vehicle can carry, limited by both liters and kilograms.
 4. Add a container stop to the daily plan and record monitoring data.
-5. Return to the facility and unload when the vehicle becomes full or when the route ends.
+5. When the vehicle becomes full, return to the facility, unload and continue. There is no limit on the number of unloads: the limit is the driving distance.
+6. When no container fits in the remaining distance (or none has waste left), return to the facility and unload, so every route ends at the facility.
 
 The score used to select the next container is based on normalized distance and normalized fill percentage. Lower scores are preferred:
 
@@ -277,7 +287,7 @@ cd back-end
 mvn spring-boot:run
 ```
 
-By default the back-end uses MongoDB at `mongodb://localhost:27017/db-application`.
+By default the back-end uses MongoDB at `mongodb://localhost:27017/db-application` and RabbitMQ at `localhost:5672` (user/password `routewaste`) to run the algorithm. `npm run rabbitmq:up` starts the broker and the algorithm workers (one by default, `ALGORITHM_WORKERS`) in Docker for a back-end run with Maven. To use the Docker runner instead (one container per execution, no RabbitMQ): `mvn spring-boot:run -Dspring-boot.run.arguments=--algorithm.runner=docker`.
 
 Swagger UI is available at `http://localhost:8080/swagger-ui.html`.
 
@@ -306,6 +316,15 @@ mvn test
 cd front-end
 npm install
 npm run test
+```
+
+### Demand worker tests (Python)
+
+```bash
+cd demand
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # .venv/bin/python on Linux/macOS
+.venv/Scripts/python -m pytest
 ```
 
 ### Front-end E2E tests
@@ -366,15 +385,17 @@ npm start
 
 1. Builds the front-end on the host (`front-end/dist`).
 2. Builds the algorithm image `sensor-app_algorithm:latest`.
-3. Builds and starts MongoDB, the back-end and the front-end (`docker compose --profile full up --build --wait`). Healthchecks make each service wait for the previous one. Observability is **off** unless requested (see [Observability](#observability)).
+3. Builds and starts MongoDB, RabbitMQ, the algorithm workers (one by default, `ALGORITHM_WORKERS`), the back-end and the front-end (`docker compose --profile full up --build --wait`). Healthchecks make each service wait for the previous one. Observability is **off** unless requested (see [Observability](#observability)).
 4. Checks the full path front-end → back-end → MongoDB through nginx.
 
-Options: `npm start -- --no-open` (do not open the browser), `npm start -- --skip-front-build` (reuse the existing `dist`), `npm start -- --observability` (also start Grafana and instrument the back-end; same as `npm run start:observability`).
+Options: `npm start -- --no-open` (do not open the browser), `npm start -- --skip-front-build` (reuse the existing `dist`), `npm start -- --observability` (also start Grafana and instrument the back-end; same as `npm run start:observability`), `npm start -- --runner docker` (Docker runner, see below; same as `npm run start:docker-runner` or `ALGORITHM_RUNNER=docker` in `.env`).
 
 | Command | Description |
 |---------|-------------|
 | `npm start` | Build and start the whole stack, print the URL (without observability). |
 | `npm run start:observability` | Same, plus Grafana/OpenTelemetry (`otel-lgtm`) and the agent in the back-end. |
+| `npm run start:docker-runner` | Same, but the algorithm runs in one container per execution (no RabbitMQ, no workers). Only to compare both runners. |
+| `npm run rabbitmq:up` / `rabbitmq:down` | Start / stop only RabbitMQ, the algorithm workers and the demand workers (for a back-end run outside Docker). |
 | `npm run stop` | Stop and remove the containers (MongoDB data is kept in the `mongodb_volume` volume). |
 | `npm run logs` | Follow the logs of all containers. |
 | `npm run status` | Show container status and health. |
@@ -383,13 +404,20 @@ Options: `npm start -- --no-open` (do not open the browser), `npm start -- --ski
 
 ```
 Browser ──► front-end (nginx :80) ──/api/──► back-end (:8080) ──► mongodb (:27017)
-                                                 │
-                                                 └─ docker run -i sensor-app_algorithm:latest
-                                                    (host Docker socket, JSON via stdin/stdout)
+   ▲                                          │      ▲
+   └──── SSE plan-updated (QUEUED → RUNNING   │      │ algorithm.results (started / completed / failed)
+         → COMPLETED / FAILED) ───────────────┘      │
+                                     algorithm.requests
+                                              ▼      │
+                                         rabbitmq (:5672) ◄──► algorithm-worker × ALGORITHM_WORKERS (1)
+                                                          ◄──► demand-worker × DEMAND_WORKERS (1)   (Python, only when the demand is predicted)
 ```
 
 - nginx serves the Vue build and proxies `/api/` (including the SSE endpoint) to the back-end, so the UI only needs one URL and no CORS.
-- The back-end runs with the Spring profile `docker` and launches a short-lived algorithm container for each execution through `/var/run/docker.sock`.
+- **Runner `rabbitmq` (default).** `POST /api/v1/algorithms/execute` validates the request, stores the plan as `QUEUED` and publishes the problem to the durable queue `algorithm.requests` (the broker confirms it before the API answers `202`). Long-lived algorithm workers (same image as the algorithm, entry point `com.ull.worker.WorkerMain`) take one request at a time, publish `started` (the plan becomes `RUNNING`) and then the solution or the error to `algorithm.results`, which the back-end stores and notifies by SSE. A request is acknowledged only when its result is safely in the broker, so an accepted execution is not lost if the back-end, a worker or the broker restarts. Requests that kill a worker three times, or results that cannot be stored after five attempts, are dead-lettered and their plan is marked `FAILED`; a watchdog also fails executions still in progress after 15 minutes. If RabbitMQ is down the API answers `503` and the plan is `FAILED`. RabbitMQ management UI: `http://localhost:15672`.
+- **Worker as a service.** The messages follow a formal, versioned contract: [`contract/asyncapi.yaml`](contract/asyncapi.yaml) (AsyncAPI 3.0) plus JSON Schemas of the request and the solution. Every message carries `routewaste-contract-version`, and each side rejects versions it does not support. Contract tests in both modules check their constants and payloads against it (see [contract/README.md](contract/README.md)). Each worker serves `/health/live` and `/health/ready` (port 8090, the Compose healthcheck). It stops any problem that exceeds `ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS` (600 s), writes JSON logs with the `planId`, and with `npm run start:observability` reports its own traces and metrics (`routewaste-algorithm-worker`).
+- **Daily demand prediction (optional, step 3 of the stepper).** When the request has `demandPrediction` (radius, cell subdivisions, litres per inhabitant and day), the back-end keeps the algorithm payload aside and first publishes a `demand.request` to `demand.requests`. A Python worker ([`demand/`](demand/README.md)) assigns every cell of the population grid of Tenerife to its nearest container within the radius, whatever its waste type (SciPy `cKDTree`: a discrete Voronoi diagram clipped by the radius), groups the containers at the same point and shares their demand by capacity, with one generation rate for mixed waste (default 7.2 L per inhabitant and day). With its answer the back-end stores the prediction (map with filters and table in the *Predicción de demanda* tab of the plan) and publishes the algorithm request with the predicted demand. The prediction only applies to that execution: the containers keep their daily demand. Contract: [`contract/demand-asyncapi.yaml`](contract/demand-asyncapi.yaml). Only with the `rabbitmq` runner: with `docker` such a request gets `503`.
+- **Runner `docker` (only to compare, `npm run start:docker-runner`).** `docker-compose.docker-runner.yml` mounts `/var/run/docker.sock` in the back-end and leaves RabbitMQ and the workers out; the back-end launches a short-lived algorithm container per execution (`docker run -i sensor-app_algorithm:latest`, JSON via stdin/stdout) on a pool of 8 threads.
 - The front-end is built on the host because installing `@ull-tfg/ull-tfg-typescript@1.0.0` inside Docker currently fails with `409 Package file checksum mismatch` from GitHub Packages. Once the package is republished, `FRONTEND_DOCKERFILE=Dockerfile` builds it fully inside Docker.
 
 ### Services and URLs
@@ -400,9 +428,10 @@ Browser ──► front-end (nginx :80) ──/api/──► back-end (:8080) �
 | Back-end API | `http://localhost:8080/api/v1/` |
 | Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | MongoDB (from Docker host) | `mongodb://localhost:27018/db-application` |
+| RabbitMQ management UI (runner `rabbitmq`) | `http://localhost:15672` (user/password `routewaste`) |
 | Grafana (only with observability) | `http://localhost:3000/d/routewaste-algorithm` |
 
-Host ports can be changed in `.env` with `FRONTEND_PORT`, `BACKEND_PORT`, `MONGO_PORT` and `GRAFANA_PORT`.
+Host ports can be changed in `.env` with `FRONTEND_PORT`, `BACKEND_PORT`, `MONGO_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` and `GRAFANA_PORT`; `ALGORITHM_WORKERS` and `DEMAND_WORKERS` set the number of algorithm and demand workers.
 
 ## Observability
 
@@ -418,7 +447,7 @@ npm run start:observability    # whole stack + Grafana on http://localhost:3000/
 | `npm run observability:up` | Start only the observability container (for a back-end run outside Docker). |
 | `npm run observability:down` | Stop it. |
 
-📊 **[Observability documentation](observability/README.md)**: what was built, why, how it works, the metrics and the dashboard, first measurements and how to extend it (e.g. for a RabbitMQ runner).
+📊 **[Observability documentation](observability/README.md)**: what was built, why, how it works, the metrics and the dashboard, first measurements, how to compare the RabbitMQ and Docker runners and how to extend it.
 
 ## API Test Stack
 
@@ -435,7 +464,7 @@ The Newman and Playwright tests use an isolated MongoDB database and a dedicated
 
 | File | Purpose |
 |------|---------|
-| `.env.example` | Root Docker secret template for `GITHUB_TOKEN`, host ports and observability options (`OBSERVABILITY`). |
+| `.env.example` | Root Docker secret template for `GITHUB_TOKEN`, host ports, algorithm runner (`ALGORITHM_RUNNER`, `ALGORITHM_WORKERS`, `ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS`), RabbitMQ and observability options (`OBSERVABILITY`). |
 | `front-end/.env.example` | Front-end API URL template for Vite. |
 
 ## Notes

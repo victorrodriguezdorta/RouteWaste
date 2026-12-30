@@ -1,10 +1,132 @@
+# Fixed project name: containers, volumes (sensor-app_mongodb_volume, ...) and networks are the same
+# whatever folder `docker compose` / `npm start` runs from (e.g. a WSL or Docker Desktop mount of the
+# repository, whose folder name is not "sensor-app").
+name: sensor-app
+
 services:
-  # Algorithm
+  # Algorithm image (sensor-app_algorithm:latest). `npm start` builds it; it is used by the
+  # algorithm workers (RabbitMQ runner) and by the Docker runner (one container per execution).
   algorithm:
     build:
       context: ./algorithm
     image: sensor-app_algorithm:latest
     profiles: ["algorithm"]
+
+  # RabbitMQ broker (runner "rabbitmq", the default). Durable quorum queues: an accepted execution
+  # survives a restart of the back-end, of a worker or of the broker itself.
+  # Management UI: http://localhost:15672 (user/password routewaste by default).
+  # The fixed hostname keeps the node name (rabbit@rabbitmq), so the data in the volume is reused.
+  rabbitmq:
+    image: rabbitmq:${RABBITMQ_VERSION:-4.1}-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports:
+      - ${RABBITMQ_PORT:-5672}:5672
+      - ${RABBITMQ_MANAGEMENT_PORT:-15672}:15672
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USERNAME:-routewaste}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD:-routewaste}
+    volumes:
+      - rabbitmq_volume:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+      start_period: 20s
+    profiles: ["rabbitmq", "back-end", "full"]
+
+  # Algorithm workers (runner "rabbitmq"): long-lived JVMs that consume algorithm.requests and
+  # publish to algorithm.results (algorithm/src/main/java/com/ull/worker). Same image as the
+  # algorithm, other entry point. ALGORITHM_WORKERS sets how many run in parallel (default 1).
+  # No container_name: there can be several replicas. Contract: contract/asyncapi.yaml.
+  algorithm-worker:
+    image: sensor-app_algorithm:latest
+    pull_policy: never
+    entrypoint:
+      - java
+      - -XX:MaxRAMPercentage=75
+      - -Djava.security.egd=file:/dev/./urandom
+      - -cp
+      - /app/app.jar
+      - com.ull.worker.WorkerMain
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-routewaste}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-routewaste}
+      # A problem that takes longer fails with "time limit exceeded" (below the 15-minute watchdog).
+      - ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS=${ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS:-600}
+      - ALGORITHM_WORKER_HEALTH_PORT=8090
+      # One JSON document per log line (planId, worker and, with the agent, trace_id).
+      - ALGORITHM_WORKER_LOG_FORMAT=json
+      # Observability is opt-in, as in the back-end: the agent is only attached when
+      # OTEL_JAVA_AGENT_OPTIONS is set (`npm run start:observability`).
+      - JAVA_TOOL_OPTIONS=${OTEL_JAVA_AGENT_OPTIONS:-}
+      - OTEL_SERVICE_NAME=routewaste-algorithm-worker
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=docker
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_METRIC_EXPORT_INTERVAL=10000
+    deploy:
+      replicas: ${ALGORITHM_WORKERS:-1}
+      resources:
+        limits:
+          memory: ${ALGORITHM_WORKER_MEMORY:-512m}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      # Optional: only started with the "observability" profile.
+      otel-lgtm:
+        condition: service_started
+        required: false
+    # Readiness = connected to RabbitMQ and consuming algorithm.requests (WorkerHealthServer).
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/health/ready || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    profiles: ["rabbitmq", "back-end", "full"]
+
+  # Demand prediction workers (Python, demand/): consume demand.requests and publish to
+  # demand.results. They estimate the daily demand of each container from the population grid of
+  # Tenerife (discrete Voronoi diagram clipped by a radius) when an execution asks for it in the
+  # stepper. DEMAND_WORKERS sets how many run in parallel (default 1). Contract:
+  # contract/demand-asyncapi.yaml. The image is built from ./demand when it does not exist.
+  demand-worker:
+    build:
+      context: ./demand
+    image: sensor-app_demand:latest
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-routewaste}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-routewaste}
+      - DEMAND_WORKER_HEALTH_PORT=8091
+      # One JSON document per log line (planId and worker).
+      - DEMAND_WORKER_LOG_FORMAT=json
+    deploy:
+      replicas: ${DEMAND_WORKERS:-1}
+      resources:
+        limits:
+          memory: ${DEMAND_WORKER_MEMORY:-512m}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    # Readiness = population grid loaded, connected to RabbitMQ and consuming demand.requests.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8091/health/ready', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    profiles: ["rabbitmq", "back-end", "full"]
 
   # Front-end: nginx serves the Vue build and proxies /api/ to the back-end (front-end/nginx.conf).
   # Default Dockerfile.dist packages front-end/dist built on the host (`npm start` does it for you),
@@ -32,7 +154,10 @@ services:
       retries: 12
     profiles: ["full"]
   # Back-end (build locally — image kaizten/sensor-app_back-end is private)
-  # Profile "docker" + socket: runs algorithm via "docker run -i sensor-app_algorithm:latest"
+  # ALGORITHM_RUNNER=rabbitmq (default): publishes executions to RabbitMQ for the algorithm workers.
+  # ALGORITHM_RUNNER=docker (only to compare, `npm run start:docker-runner`): runs
+  # "docker run -i sensor-app_algorithm:latest" per execution; the Docker socket is mounted by
+  # docker-compose.docker-runner.yml, which also leaves out RabbitMQ and the workers.
   back-end:
     build:
       context: ./back-end
@@ -47,6 +172,11 @@ services:
     environment:
       - SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/db-application
       - SPRING_PROFILES_ACTIVE=dev,docker
+      - ALGORITHM_RUNNER=${ALGORITHM_RUNNER:-rabbitmq}
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-routewaste}
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-routewaste}
       # Observability is opt-in. The OpenTelemetry Java agent is only attached when
       # OTEL_JAVA_AGENT_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar, which
       # `npm run start:observability` (or OBSERVABILITY=true in .env) sets together with
@@ -58,10 +188,10 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
       - OTEL_METRIC_EXPORT_INTERVAL=10000
       - OTEL_INSTRUMENTATION_MICROMETER_ENABLED=false
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       mongodb:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       # Optional: only started with the "observability" profile.
       otel-lgtm:
@@ -174,6 +304,7 @@ secrets:
 
 volumes:
   mongodb_volume: {}
+  rabbitmq_volume: {}
   mongodb_api_test_volume: {}
   otel_lgtm_volume: {}
 networks:

@@ -4,6 +4,8 @@ import es.ull.project.application.repository.ContainerDailyStateRepository;
 import es.ull.project.application.repository.DailyPlanRepository;
 import es.ull.project.application.repository.InfrastructurePlanRepository;
 import es.ull.project.application.repository.ServiceAssignmentRepository;
+import es.ull.project.application.repository.algorithm.PendingAlgorithmExecutionRepository;
+import es.ull.project.application.repository.demand.DemandPredictionRepository;
 import es.ull.project.application.usecase.infrastructureplan.DeleteInfrastructurePlanUseCase;
 import es.ull.project.domain.entity.ContainerDailyState;
 import es.ull.project.domain.entity.DailyPlan;
@@ -25,6 +27,8 @@ public class DeleteInfrastructurePlanService implements DeleteInfrastructurePlan
     private final DailyPlanRepository dailyPlanRepository;
     private final ServiceAssignmentRepository serviceAssignmentRepository;
     private final ContainerDailyStateRepository containerDailyStateRepository;
+    private final DemandPredictionRepository demandPredictionRepository;
+    private final PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository;
 
     /**
      * Constructs a new DeleteInfrastructurePlanService with the specified repositories.
@@ -33,16 +37,22 @@ public class DeleteInfrastructurePlanService implements DeleteInfrastructurePlan
      * @param dailyPlanRepository           the daily plan repository for cascading deletes
      * @param serviceAssignmentRepository   the service assignment repository for cascading deletes
      * @param containerDailyStateRepository the container daily state repository for cascading deletes
+     * @param demandPredictionRepository    the demand prediction repository for cascading deletes
+     * @param pendingAlgorithmExecutionRepository the algorithm inputs waiting for a demand prediction
      */
     public DeleteInfrastructurePlanService(
             InfrastructurePlanRepository repository,
             DailyPlanRepository dailyPlanRepository,
             ServiceAssignmentRepository serviceAssignmentRepository,
-            ContainerDailyStateRepository containerDailyStateRepository) {
+            ContainerDailyStateRepository containerDailyStateRepository,
+            DemandPredictionRepository demandPredictionRepository,
+            PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository) {
         this.repository = repository;
         this.dailyPlanRepository = dailyPlanRepository;
         this.serviceAssignmentRepository = serviceAssignmentRepository;
         this.containerDailyStateRepository = containerDailyStateRepository;
+        this.demandPredictionRepository = demandPredictionRepository;
+        this.pendingAlgorithmExecutionRepository = pendingAlgorithmExecutionRepository;
     }
 
     /**
@@ -79,6 +89,8 @@ public class DeleteInfrastructurePlanService implements DeleteInfrastructurePlan
                 containerDailyStateRepository.delete(cds);
             }
         }
+        this.demandPredictionRepository.deleteByInfrastructurePlanId(id);
+        this.pendingAlgorithmExecutionRepository.deleteByInfrastructurePlanId(id);
         this.repository.delete(existing);
         return existing;
     }

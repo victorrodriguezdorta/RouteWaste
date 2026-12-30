@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Load test of the algorithm execution endpoint (baseline of the current runner).
+"""Load test of the algorithm execution endpoint (RabbitMQ workers or Docker runner).
 
 For every combination of problem size (number of containers) and concurrency (simultaneous
 executions) it launches N executions at the same time against
-POST /api/v1/algorithms/execute, follows each infrastructure plan until it leaves RUNNING and
-reports, per scenario: time until all executions finished, failures, and median / p95 of the
-individual execution times (from the POST until the plan is COMPLETED or FAILED, as a client
-sees it, so it includes the time a job waits in the back-end queue).
+POST /api/v1/algorithms/execute, follows each infrastructure plan until it leaves QUEUED /
+RUNNING and reports, per scenario: time until all executions finished, failures, and median /
+p95 of the individual execution times (from the POST until the plan is COMPLETED or FAILED, as a
+client sees it, so it includes the time a job waits in the queue).
+
+To compare runners, run it once per stack and tell the runs apart with --label:
+  npm start                    -> python loadtest/run.py --label rabbitmq
+  npm run start:docker-runner  -> python loadtest/run.py --label docker
 
 Safety:
   * Scenarios run from low to high concurrency. A background monitor samples the host RAM every
@@ -34,6 +38,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import re
 import math
 import random
 import statistics
@@ -66,11 +71,19 @@ DOCKER_STATS_TIMEOUT = 30
 RANDOM_SEED = 20261221
 
 MARKER = "LOADTEST"
+STATE_QUEUED = "QUEUED"
 STATE_RUNNING = "RUNNING"
 STATE_COMPLETED = "COMPLETED"
 STATE_FAILED = "FAILED"
 STATE_TIMEOUT = "TIMEOUT"
 STATE_REJECTED = "REJECTED"
+IN_PROGRESS_STATES = {STATE_QUEUED, STATE_RUNNING}
+
+# Long-lived containers whose peak memory is reported; algorithm workers are matched by name
+# (sensor-app-algorithm-worker-N). Any other container is a one-off algorithm container
+# (Docker runner).
+TRACKED_CONTAINERS = ("back-end", "mongo", "otel-lgtm", "front-end", "rabbitmq")
+WORKER_CONTAINER_MARK = "algorithm-worker"
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 STATE_FILE = RESULTS_DIR / ".loadtest-state.json"
@@ -212,7 +225,7 @@ class DockerStatsRecorder(threading.Thread):
                     sample["scenario"] = self.scenario
                     out.write(json.dumps(sample) + "\n")
                     name = sample.get("Name", "")
-                    if name in ("back-end", "mongo", "otel-lgtm", "front-end"):
+                    if name in TRACKED_CONTAINERS or WORKER_CONTAINER_MARK in name:
                         used = parse_bytes(sample.get("MemUsage", "0B / 0B").split("/")[0])
                         if used > self.peak_mem_bytes.get(name, 0):
                             self.peak_mem_bytes[name] = used
@@ -428,7 +441,7 @@ def run_scenario(api: Api, state: State, selection: list[dict], container_ids: l
         now = time.perf_counter()
         for plan_id, execution in list(pending.items()):
             current = states.get(plan_id)
-            if current is not None and current != STATE_RUNNING:
+            if current is not None and current not in IN_PROGRESS_STATES:
                 execution.finished_at = now
                 execution.state = current
                 del pending[plan_id]
@@ -467,7 +480,7 @@ def describe_error(error: Exception) -> str:
 # --------------------------------------------------------------------------------------------
 
 def cleanup(api: Api, state: State, wait_seconds: float):
-    """Waits for test plans still RUNNING, then deletes test plans and synthetic containers."""
+    """Waits for test plans still in progress, then deletes test plans and synthetic containers."""
     if state.plans:
         deadline = time.perf_counter() + wait_seconds
         while time.perf_counter() < deadline:
@@ -475,10 +488,10 @@ def cleanup(api: Api, state: State, wait_seconds: float):
                 states = plan_states(api)
             except (urllib.error.URLError, TimeoutError):
                 break
-            running = [p for p in state.plans if states.get(p) == STATE_RUNNING]
+            running = [p for p in state.plans if states.get(p) in IN_PROGRESS_STATES]
             if not running:
                 break
-            log(f"Waiting for {len(running)} test plan(s) still RUNNING before deleting...")
+            log(f"Waiting for {len(running)} test plan(s) still QUEUED/RUNNING before deleting...")
             time.sleep(2)
     deleted_plans = delete_all(api, "/infrastructure-plans/", state.plans)
     leftovers = [c["id"] for c in find_marked_containers(api)]
@@ -553,6 +566,8 @@ def parse_args():
     parser.add_argument("--cleanup-only", action="store_true",
                         help="Only delete the leftovers of a previous run")
     parser.add_argument("--keep", action="store_true", help="Do not delete test data at the end")
+    parser.add_argument("--label", default="",
+                        help="Free text stored with the results, e.g. the runner (rabbitmq / docker)")
     return parser.parse_args()
 
 
@@ -583,7 +598,8 @@ def main() -> int:
             "--ram-limit before running the load test.")
         return 3
 
-    run_dir = RESULTS_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = RESULTS_DIR / (datetime.now().strftime("%Y%m%d-%H%M%S")
+                             + (f"-{re.sub(r'[^A-Za-z0-9_-]', '_', args.label)}" if args.label else ""))
     run_dir.mkdir(parents=True, exist_ok=True)
     ram_monitor = RamMonitor(args.ram_limit, run_dir / "ram.csv")
     docker_stats = DockerStatsRecorder(run_dir / "docker-stats.jsonl")
@@ -631,7 +647,7 @@ def main() -> int:
     table = summary_table(results)
     extra = [
         f"Host RAM peak: {ram_monitor.peak:.1f}% (limit {args.ram_limit:.0f}%)",
-        f"Peak simultaneous algorithm containers seen by docker stats: "
+        f"Peak simultaneous one-off algorithm containers (Docker runner) seen by docker stats: "
         f"{docker_stats.peak_algorithm_containers}",
         "Peak memory: " + ", ".join(f"{k} {v}" for k, v in sorted(docker_stats.peak_mem_by_name.items())),
     ]
@@ -642,8 +658,9 @@ def main() -> int:
         print(line)
     (run_dir / "summary.md").write_text(
         f"# Load test {run_dir.name}\n\n"
-        f"Base URL `{args.base_url}`, {args.days} days, sizes {sizes}, concurrency {levels}.\n"
-        "Times per execution go from the POST until the plan leaves RUNNING, as seen by the client.\n\n"
+        + (f"Label: **{args.label}**\n\n" if args.label else "")
+        + f"Base URL `{args.base_url}`, {args.days} days, sizes {sizes}, concurrency {levels}.\n"
+        "Times per execution go from the POST until the plan leaves QUEUED/RUNNING, as seen by the client.\n\n"
         + table + "\n" + "\n".join(f"- {line}" for line in extra) + "\n",
         encoding="utf-8")
     (run_dir / "results.json").write_text(

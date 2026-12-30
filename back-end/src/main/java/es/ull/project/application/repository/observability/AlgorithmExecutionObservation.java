@@ -1,11 +1,12 @@
 package es.ull.project.application.repository.observability;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.function.Supplier;
 
 /**
  * One algorithm execution being observed. Must be closed on the thread that started it,
- * which records the total duration and its outcome.
+ * which records the total duration (from the acceptance of the request) and its outcome.
  */
 public interface AlgorithmExecutionObservation extends AutoCloseable {
 
@@ -18,6 +19,17 @@ public interface AlgorithmExecutionObservation extends AutoCloseable {
      * @return the operation result
      */
     <T> T observePhase(AlgorithmExecutionPhase phase, Supplier<T> operation);
+
+    /**
+     * Records a phase that already happened, possibly on another thread or process (for instance
+     * the time a request waited in the queue, or the time a worker spent solving it).
+     * Phases whose end is before their start (clock skew between hosts) are ignored.
+     *
+     * @param phase phase being recorded
+     * @param start time the phase started
+     * @param end   time the phase ended
+     */
+    void recordPhase(AlgorithmExecutionPhase phase, Instant start, Instant end);
 
     /**
      * Records the duration of a phase measured outside the back-end (by the algorithm process).

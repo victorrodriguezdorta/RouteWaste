@@ -3,8 +3,10 @@ import type { InfrastructurePlanSummaryJsonResponse } from '@/adapter/http/respo
 import { resolveStoreSuccessNotification } from '@/adapter/vuejs/utils/store-notification-messages';
 import { resolveBackendError } from '@/adapter/vuejs/utils/translate-backend-error';
 import { DeleteInfrastructurePlanService } from '@/application/service/infrastructure-plan/delete-infrastructure-plan-service';
+import { GetDemandPredictionService } from '@/application/service/infrastructure-plan/get-demand-prediction-service';
 import { GetInfrastructurePlanService } from '@/application/service/infrastructure-plan/get-infrastructure-plan-service';
 import { ListInfrastructurePlansService } from '@/application/service/infrastructure-plan/list-infrastructure-plans-service';
+import type { DemandPredictionDetail } from '@/domain/read-model/demand-prediction';
 import type { InfrastructurePlanDetail } from '@/domain/read-model/infrastructure-plan-detail';
 import { UllUUID } from '@ull-tfg/ull-tfg-typescript';
 import { defineStore } from 'pinia';
@@ -50,6 +52,12 @@ export const useInfrastructurePlanStore = defineStore('InfrastructurePlan', {
     
     /** Currently selected infrastructure plan detail (if any) */
     infrastructurePlan: undefined as InfrastructurePlanDetail | undefined,
+
+    /** Daily demand prediction of the selected plan (null when it was executed without one) */
+    demandPrediction: null as DemandPredictionDetail | null,
+
+    /** Loading indicator of the demand prediction */
+    demandPredictionLoading: false,
     
     /** Repository instance for HTTP communication */
     infrastructurePlanRepository: new InfrastructurePlanHttpRepository(),
@@ -166,6 +174,28 @@ export const useInfrastructurePlanStore = defineStore('InfrastructurePlan', {
           this.infrastructurePlan = data;
         }
       );
+    },
+
+    /**
+     * Retrieve the daily demand prediction computed before the execution of a plan.
+     * Plans executed without prediction leave {@link demandPrediction} as null.
+     *
+     * @param id UUID string of the infrastructure plan
+     */
+    async getDemandPrediction(id: string) {
+      this.demandPrediction = null;
+      this.demandPredictionLoading = true;
+      const getService = new GetDemandPredictionService(this.infrastructurePlanRepository);
+      const result = await getService.execute({ planId: new UllUUID(id) });
+      result.fold(
+        error => {
+          this.handleError(error);
+        },
+        data => {
+          this.demandPrediction = data.prediction;
+        }
+      );
+      this.demandPredictionLoading = false;
     },
 
     /**

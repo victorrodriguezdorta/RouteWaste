@@ -56,3 +56,9 @@ back-end/.otel/
 
 # Load test output (loadtest/run.py)
 loadtest/results/
+
+# Python (demand prediction worker)
+demand/.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/

@@ -5,6 +5,7 @@ import es.ull.project.domain.enumerate.InfrastructurePlanValidityState;
 import es.ull.project.domain.valueobject.algorithm.AlgorithmJsonPayload;
 import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
@@ -138,6 +139,12 @@ public class InfrastructurePlan {
     private GreedyWeights greedyWeights;
 
     /**
+     * Maximum distance, in kilometres, that each vehicle may drive per day.
+     * It is an optional attribute (absent means that the daily distance was not limited).
+     */
+    private MaxDailyDistanceKilometers maxDailyDistanceKilometers;
+
+    /**
      * Timestamp when the algorithm execution was performed (ISO 8601 format).
      * It is an optional attribute.
      */
@@ -220,6 +227,7 @@ public class InfrastructurePlan {
         this.collectionStartTime = null;
         this.averageTransferTimeMinutes = null;
         this.greedyWeights = null;
+        this.maxDailyDistanceKilometers = null;
     }
 
     /**
@@ -251,6 +259,7 @@ public class InfrastructurePlan {
         this.collectionStartTime = otherObject.collectionStartTime;
         this.averageTransferTimeMinutes = otherObject.averageTransferTimeMinutes;
         this.greedyWeights = otherObject.greedyWeights;
+        this.maxDailyDistanceKilometers = otherObject.maxDailyDistanceKilometers;
     }
 
     /**
@@ -306,6 +315,7 @@ public class InfrastructurePlan {
         this.collectionStartTime = null;
         this.averageTransferTimeMinutes = null;
         this.greedyWeights = null;
+        this.maxDailyDistanceKilometers = null;
     }
 
     /**
@@ -659,6 +669,15 @@ public class InfrastructurePlan {
     }
 
     /**
+     * Returns the maximum distance each vehicle may drive per day.
+     *
+     * @return optional maximum daily distance in kilometres
+     */
+    public Optional<MaxDailyDistanceKilometers> getMaxDailyDistanceKilometers() {
+        return Optional.ofNullable(this.maxDailyDistanceKilometers);
+    }
+
+    /**
      * Returns the timestamp when the algorithm was executed.
      *
      * @return the execution timestamp in ISO 8601 format
@@ -701,6 +720,36 @@ public class InfrastructurePlan {
      */
     public boolean isExecutionRunning() {
         return getExecutionState() == InfrastructurePlanExecutionState.RUNNING;
+    }
+
+    /**
+     * Returns whether the execution request is waiting for an algorithm worker.
+     *
+     * @return true when execution state is {@link InfrastructurePlanExecutionState#QUEUED}
+     */
+    public boolean isExecutionQueued() {
+        return getExecutionState() == InfrastructurePlanExecutionState.QUEUED;
+    }
+
+    /**
+     * Returns whether the execution has not finished yet (queued or running).
+     *
+     * @return true when execution state is {@link InfrastructurePlanExecutionState#QUEUED} or
+     *         {@link InfrastructurePlanExecutionState#RUNNING}
+     */
+    public boolean isExecutionInProgress() {
+        return this.isExecutionQueued() || this.isExecutionRunning();
+    }
+
+    /**
+     * Marks this plan as queued: the execution request was accepted and waits for a worker.
+     */
+    public void markExecutionQueued() {
+        validateValidityState(InfrastructurePlanValidityState.RUNNING);
+        validateExecutionState(InfrastructurePlanExecutionState.QUEUED);
+        this.validityState = InfrastructurePlanValidityState.RUNNING;
+        this.executionState = InfrastructurePlanExecutionState.QUEUED;
+        this.failureReason = null;
     }
 
     /**
@@ -757,19 +806,23 @@ public class InfrastructurePlan {
 
     /**
      * Assigns the extra execution parameters provided by the client request: the collection
-     * start time, the average transfer time and the greedy scoring weights.
+     * start time, the average transfer time, the greedy scoring weights and the maximum daily
+     * distance of the vehicles.
      *
      * @param collectionStartTime        time of day when the collection journey starts
      * @param averageTransferTimeMinutes average travelling time between points in minutes
      * @param greedyWeights              weights applied to the greedy selection score
+     * @param maxDailyDistanceKilometers maximum distance per vehicle and day, or null when not limited
      */
     public void assignExecutionParameters(
             CollectionStartTime collectionStartTime,
             AverageTransferTimeMinutes averageTransferTimeMinutes,
-            GreedyWeights greedyWeights) {
+            GreedyWeights greedyWeights,
+            MaxDailyDistanceKilometers maxDailyDistanceKilometers) {
         this.collectionStartTime = collectionStartTime;
         this.averageTransferTimeMinutes = averageTransferTimeMinutes;
         this.greedyWeights = greedyWeights;
+        this.maxDailyDistanceKilometers = maxDailyDistanceKilometers;
     }
 
     /**

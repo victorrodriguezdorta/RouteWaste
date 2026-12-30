@@ -21,9 +21,31 @@ public enum AlgorithmExecutionPhase {
     SERIALIZE_PAYLOAD("serialize-payload", null),
 
     /**
-     * Runs the external algorithm process (wall time seen by the back-end).
+     * Stores the QUEUED plan before handing the execution to the runner.
+     */
+    CREATE_PLAN("create-plan", null),
+
+    /**
+     * Predicts the daily demand of the selected containers from the population grid (demand worker
+     * queue wait, Voronoi assignment, result delivery and container update), only when the
+     * execution asks for it.
+     */
+    PREDICT_DEMAND("predict-demand", null),
+
+    /**
+     * From handing the execution to the runner until the runner starts solving it: waiting for a
+     * free worker in the RabbitMQ queue, or for a free thread in the Docker runner pool.
+     */
+    QUEUE_WAIT("queue-wait", null),
+    /**
+     * Runs the algorithm (wall time seen by the runner: a whole container and JVM with the Docker
+     * runner, only parse + solve + serialize in an already running RabbitMQ worker).
      */
     RUN_ALGORITHM("run-algorithm", null),
+    /**
+     * From the end of the algorithm until the back-end receives its result (result queue).
+     */
+    DELIVER_RESULT("deliver-result", null),
 
     /**
      * Transforms and stores the algorithm result.

@@ -3,7 +3,6 @@ package es.ull.project.adapter.observability;
 import es.ull.project.application.repository.observability.AlgorithmExecutionDescriptor;
 import es.ull.project.application.repository.observability.AlgorithmExecutionObservation;
 import es.ull.project.application.repository.observability.AlgorithmExecutionPhase;
-import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -16,10 +15,12 @@ import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,11 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
     private static final int CONTAINERS = 40;
     private static final int DAYS = 7;
     private static final long REPORTED_SOLVE_MILLIS = 1500L;
+    private static final long ACCEPTED_SECONDS_AGO = 5L;
+    private static final long QUEUE_WAIT_MILLIS = 800L;
+    private static final double QUEUE_WAIT_SECONDS = 0.8;
+    private static final double SECONDS_DELTA = 1e-9;
+    private static final String UNKNOWN_RUNNER = "unknown";
 
     private InMemorySpanExporter spanExporter;
 
@@ -56,7 +62,7 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
                         .build())
                 .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(this.metricReader).build())
                 .build();
-        this.telemetry = new OpenTelemetryAlgorithmExecutionTelemetry(this.openTelemetrySdk, RUNNER_NAME);
+        this.telemetry = new OpenTelemetryAlgorithmExecutionTelemetry(this.openTelemetrySdk);
     }
 
     /**
@@ -68,14 +74,60 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
     }
 
     /**
-     * Should reject a missing OpenTelemetry instance or runner name.
+     * Should reject a missing OpenTelemetry instance.
      */
     @Test
     void constructorRejectsMissingArguments() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new OpenTelemetryAlgorithmExecutionTelemetry(null, RUNNER_NAME));
-        assertThrows(IllegalArgumentException.class,
-                () -> new OpenTelemetryAlgorithmExecutionTelemetry(OpenTelemetry.noop(), " "));
+        assertThrows(IllegalArgumentException.class, () -> new OpenTelemetryAlgorithmExecutionTelemetry(null));
+    }
+
+    /**
+     * Should start the execution span at the acceptance time and measure the total from it.
+     */
+    @Test
+    void executionStartsAtTheAcceptanceTime() {
+        Instant acceptedAt = Instant.now().minusSeconds(ACCEPTED_SECONDS_AGO);
+        this.telemetry.startExecution(this.descriptor(UUID.randomUUID()), acceptedAt).close();
+        SpanData execution = this.span(OpenTelemetryAlgorithmExecutionTelemetry.EXECUTION_SPAN_NAME);
+        assertEquals(acceptedAt, Instant.ofEpochSecond(0L, execution.getStartEpochNanos()));
+        assertTrue(this.points(OpenTelemetryAlgorithmExecutionTelemetry.EXECUTION_DURATION_METRIC).get(0).getSum()
+                >= ACCEPTED_SECONDS_AGO);
+    }
+
+    /**
+     * Should record a phase that already happened as a child span with its real start and end.
+     */
+    @Test
+    void recordedPhaseKeepsItsTimestamps() {
+        Instant start = Instant.now().minusSeconds(ACCEPTED_SECONDS_AGO);
+        Instant end = start.plusMillis(QUEUE_WAIT_MILLIS);
+        try (AlgorithmExecutionObservation observation =
+                this.telemetry.startExecution(this.descriptor(UUID.randomUUID()), start)) {
+            observation.recordPhase(AlgorithmExecutionPhase.QUEUE_WAIT, start, end);
+            observation.recordPhase(AlgorithmExecutionPhase.DELIVER_RESULT, end, start);
+            observation.recordPhase(AlgorithmExecutionPhase.RUN_ALGORITHM, null, end);
+        }
+        SpanData execution = this.span(OpenTelemetryAlgorithmExecutionTelemetry.EXECUTION_SPAN_NAME);
+        SpanData queueWait = this.span(OpenTelemetryAlgorithmExecutionTelemetry.PHASE_SPAN_PREFIX
+                + AlgorithmExecutionPhase.QUEUE_WAIT.getName());
+        assertEquals(execution.getSpanId(), queueWait.getParentSpanId());
+        assertEquals(start, Instant.ofEpochSecond(0L, queueWait.getStartEpochNanos()));
+        assertEquals(end, Instant.ofEpochSecond(0L, queueWait.getEndEpochNanos()));
+        List<HistogramPointData> phasePoints = this.points(OpenTelemetryAlgorithmExecutionTelemetry.PHASE_DURATION_METRIC);
+        assertEquals(1, phasePoints.size());
+        assertEquals(QUEUE_WAIT_SECONDS, phasePoints.get(0).getSum(), SECONDS_DELTA);
+    }
+
+    /**
+     * Should label executions without runner name as unknown.
+     */
+    @Test
+    void missingRunnerNameIsRecordedAsUnknown() {
+        this.telemetry.startExecution(
+                new AlgorithmExecutionDescriptor(UUID.randomUUID(), null, FACILITIES, VEHICLES, CONTAINERS, DAYS),
+                Instant.now()).close();
+        assertEquals(UNKNOWN_RUNNER, this.span(OpenTelemetryAlgorithmExecutionTelemetry.EXECUTION_SPAN_NAME)
+                .getAttributes().get(OpenTelemetryAlgorithmExecutionTelemetry.SPAN_RUNNER));
     }
 
     /**
@@ -84,7 +136,7 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
     @Test
     void completedExecutionRecordsSpansAndMetrics() {
         UUID planId = UUID.randomUUID();
-        try (AlgorithmExecutionObservation observation = this.telemetry.startExecution(this.descriptor(planId))) {
+        try (AlgorithmExecutionObservation observation = this.telemetry.startExecution(this.descriptor(planId), Instant.now())) {
             String result = observation.observePhase(AlgorithmExecutionPhase.RUN_ALGORITHM, () -> PHASE_RESULT);
             assertEquals(PHASE_RESULT, result);
             observation.recordReportedPhase(AlgorithmExecutionPhase.ALGORITHM_SOLVE,
@@ -122,7 +174,7 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
     void failedPhaseIsRethrownAndRecordedAsFailed() {
         RuntimeException failure = new IllegalStateException(PHASE_FAILURE_MESSAGE);
         try (AlgorithmExecutionObservation observation =
-                this.telemetry.startExecution(this.descriptor(UUID.randomUUID()))) {
+                this.telemetry.startExecution(this.descriptor(UUID.randomUUID()), Instant.now())) {
             RuntimeException thrown = assertThrows(RuntimeException.class,
                     () -> observation.observePhase(AlgorithmExecutionPhase.PERSIST_RESULT, () -> {
                         throw failure;
@@ -147,7 +199,8 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
      */
     @Test
     void closeIsIdempotent() {
-        AlgorithmExecutionObservation observation = this.telemetry.startExecution(this.descriptor(UUID.randomUUID()));
+        AlgorithmExecutionObservation observation =
+                this.telemetry.startExecution(this.descriptor(UUID.randomUUID()), Instant.now());
         observation.close();
         observation.close();
         assertEquals(1, this.spanExporter.getFinishedSpanItems().size());
@@ -162,7 +215,7 @@ class OpenTelemetryAlgorithmExecutionTelemetryTests {
      * @return descriptor
      */
     private AlgorithmExecutionDescriptor descriptor(UUID planId) {
-        return new AlgorithmExecutionDescriptor(planId, FACILITIES, VEHICLES, CONTAINERS, DAYS);
+        return new AlgorithmExecutionDescriptor(planId, RUNNER_NAME, FACILITIES, VEHICLES, CONTAINERS, DAYS);
     }
 
     /**

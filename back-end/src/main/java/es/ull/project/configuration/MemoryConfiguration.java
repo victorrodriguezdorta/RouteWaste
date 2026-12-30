@@ -1,6 +1,10 @@
 package es.ull.project.configuration;
 
 import es.ull.project.adapter.memory.InMemoryContainerRepository;
+import es.ull.project.adapter.memory.InMemoryDemandPredictionRepository;
+import es.ull.project.adapter.memory.InMemoryPendingAlgorithmExecutionRepository;
+import es.ull.project.application.repository.algorithm.PendingAlgorithmExecutionRepository;
+import es.ull.project.application.repository.demand.DemandPredictionRepository;
 import es.ull.project.adapter.memory.InMemoryFacilityRepository;
 import es.ull.project.adapter.memory.InMemoryInfrastructurePlanRepository;
 import es.ull.project.adapter.memory.InMemoryServiceAssignmentRepository;
@@ -72,5 +76,25 @@ public class MemoryConfiguration {
     @Bean
     public InfrastructurePlanRepository infrastructurePlanRepository() {
         return new InMemoryInfrastructurePlanRepository();
+    }
+
+    /**
+     * Creates a bean for the DemandPredictionRepository.
+     *
+     * @return a new InMemoryDemandPredictionRepository instance
+     */
+    @Bean
+    public DemandPredictionRepository demandPredictionRepository() {
+        return new InMemoryDemandPredictionRepository();
+    }
+
+    /**
+     * Creates a bean for the PendingAlgorithmExecutionRepository.
+     *
+     * @return a new InMemoryPendingAlgorithmExecutionRepository instance
+     */
+    @Bean
+    public PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository() {
+        return new InMemoryPendingAlgorithmExecutionRepository();
     }
 }

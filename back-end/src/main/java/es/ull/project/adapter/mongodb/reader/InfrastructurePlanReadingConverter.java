@@ -11,6 +11,7 @@ import es.ull.project.domain.valueobject.algorithm.AlgorithmJsonPayload;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.capacity.CollectedVolumeLiters;
 import es.ull.project.domain.valueobject.capacity.CollectedWeightKilograms;
 import es.ull.project.domain.valueobject.cost.Currency;
@@ -174,7 +175,8 @@ public class InfrastructurePlanReadingConverter implements Converter<Document, I
         InfrastructurePlanExecutionState executionState =
                 InfrastructurePlanExecutionState.fromStoredString(executionStateRaw);
         if (validityState == InfrastructurePlanValidityState.VALID
-                && executionState == InfrastructurePlanExecutionState.RUNNING) {
+                && (executionState == InfrastructurePlanExecutionState.RUNNING
+                        || executionState == InfrastructurePlanExecutionState.QUEUED)) {
             validityState = InfrastructurePlanValidityState.RUNNING;
         }
         String failureReasonRaw = document.getString(MongoFields.FAILURE_REASON);
@@ -197,7 +199,8 @@ public class InfrastructurePlanReadingConverter implements Converter<Document, I
         CollectionStartTime collectionStartTime = readCollectionStartTime(document);
         AverageTransferTimeMinutes averageTransferTimeMinutes = readAverageTransferTimeMinutes(document);
         GreedyWeights greedyWeights = readGreedyWeights(document);
-        plan.assignExecutionParameters(collectionStartTime, averageTransferTimeMinutes, greedyWeights);
+        MaxDailyDistanceKilometers maxDailyDistance = this.readMaxDailyDistance(document);
+        plan.assignExecutionParameters(collectionStartTime, averageTransferTimeMinutes, greedyWeights, maxDailyDistance);
         return plan;
     }
 
@@ -228,6 +231,24 @@ public class InfrastructurePlanReadingConverter implements Converter<Document, I
     private AverageTransferTimeMinutes readAverageTransferTimeMinutes(Document document) {
         Integer raw = document.getInteger(MongoFields.AVERAGE_TRANSFER_TIME_MINUTES);
         return raw != null ? new AverageTransferTimeMinutes(raw) : null;
+    }
+
+    /**
+     * Reads the optional maximum daily distance of the vehicles from the document.
+     *
+     * @param document MongoDB document being converted
+     * @return parsed maximum daily distance, or null when absent (plans created before the limit) or invalid
+     */
+    private MaxDailyDistanceKilometers readMaxDailyDistance(Document document) {
+        Object raw = document.get(MongoFields.MAX_DAILY_DISTANCE_KILOMETERS);
+        if (!(raw instanceof Number number)) {
+            return null;
+        }
+        try {
+            return new MaxDailyDistanceKilometers(number.doubleValue());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     /**

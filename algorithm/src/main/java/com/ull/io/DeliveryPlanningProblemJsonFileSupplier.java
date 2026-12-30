@@ -7,6 +7,7 @@ import com.ull.domain.entity.FacilityWithVehicles;
 import com.ull.domain.entity.Vehicle;
 import com.ull.domain.enumerate.WasteType;
 import com.ull.domain.valueobject.algorithm.GreedyWeights;
+import com.ull.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import com.ull.domain.valueobject.cost.MaximumBudget;
 import com.ull.domain.valueobject.location.Location;
 import java.time.LocalTime;
@@ -28,6 +29,8 @@ import org.json.JSONObject;
  *   <li>{@code averageTransferTimeMinutes} – optional int with the average travel time</li>
  *   <li>{@code distanceWeight} – optional double with the greedy distance weight</li>
  *   <li>{@code fillWeight} – optional double with the greedy fill weight</li>
+ *   <li>{@code maxDailyDistanceKilometers} – optional double with the maximum distance each vehicle
+ *       may drive per day (missing or null means no limit)</li>
  *   <li>{@code maxBudget} – optional object with {@code amount} and {@code currency}</li>
  *   <li>{@code facilitiesWithVehicles} – array of facility+vehicle groups</li>
  *   <li>{@code selectedContainers} – array of container objects</li>
@@ -50,6 +53,7 @@ public class DeliveryPlanningProblemJsonFileSupplier {
   private static final String FIELD_COLLECTION_START_TIME = "collectionStartTime";
   private static final String FIELD_DISTANCE_WEIGHT = "distanceWeight";
   private static final String FIELD_FILL_WEIGHT = "fillWeight";
+  private static final String FIELD_MAX_DAILY_DISTANCE_KILOMETERS = "maxDailyDistanceKilometers";
   private static final String FIELD_CAPACITY_KILOGRAMS = "capacityKilograms";
   private static final String FIELD_CAPACITY_LITERS = "capacityLiters";
   private static final String FIELD_COST_PER_KILOMETER = "costPerKilometer";
@@ -105,6 +109,7 @@ public class DeliveryPlanningProblemJsonFileSupplier {
     int averageTransferTimeMinutes =
         json.optInt(FIELD_AVERAGE_TRANSFER_TIME_MINUTES, DEFAULT_AVERAGE_TRANSFER_TIME_MINUTES);
     GreedyWeights greedyWeights = parseGreedyWeights(json);
+    MaxDailyDistanceKilometers maxDailyDistance = parseMaxDailyDistance(json);
     if (json.has(FIELD_SELECTED_CONTAINER_IDS) || containsFacilityIdOnly(json)) {
       throw new IllegalArgumentException(ERROR_ID_ONLY_SHORTHAND);
     }
@@ -120,7 +125,8 @@ public class DeliveryPlanningProblemJsonFileSupplier {
       maxBudget,
       collectionStartTime,
       averageTransferTimeMinutes,
-      greedyWeights);
+      greedyWeights,
+      maxDailyDistance);
     return Stream.of(problem);
   }
 
@@ -159,6 +165,23 @@ public class DeliveryPlanningProblemJsonFileSupplier {
     double distanceWeight = json.optDouble(FIELD_DISTANCE_WEIGHT, defaultWeights.getDistanceWeight());
     double fillWeight = json.optDouble(FIELD_FILL_WEIGHT, defaultWeights.getFillWeight());
     return new GreedyWeights(distanceWeight, fillWeight);
+  }
+
+  /**
+   * Parses the optional maximum daily driving distance of the vehicles.
+   *
+   * @param json the raw JSON received by the algorithm
+   * @return the parsed limit, or null when the request does not limit the daily distance
+   */
+  private MaxDailyDistanceKilometers parseMaxDailyDistance(JSONObject json) {
+    if (!json.has(FIELD_MAX_DAILY_DISTANCE_KILOMETERS) || json.isNull(FIELD_MAX_DAILY_DISTANCE_KILOMETERS)) {
+      return null;
+    }
+    double kilometers = json.optDouble(FIELD_MAX_DAILY_DISTANCE_KILOMETERS, Double.NaN);
+    if (Double.isNaN(kilometers)) {
+      throw new IllegalArgumentException(ERROR_INVALID_NUMERIC_FIELD + FIELD_MAX_DAILY_DISTANCE_KILOMETERS);
+    }
+    return new MaxDailyDistanceKilometers(kilometers);
   }
 
   /**

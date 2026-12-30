@@ -19,6 +19,7 @@ on:
       - main
     paths:
       - back-end/**
+      - contract/**
       - '!**.md'
   workflow_dispatch:
 

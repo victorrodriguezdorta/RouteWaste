@@ -20,6 +20,10 @@ const BACKEND_MESSAGE_KEYS: Record<string, string> = {
     'common.errors.backend.internalError',
   'Invalid request format': 'common.errors.backend.invalidRequestFormat',
   'Failed to send algorithm to runner': 'common.errors.backend.algorithmRunnerFailed',
+  'The algorithm runner could not accept the execution':
+    'common.errors.backend.algorithmDispatchFailed',
+  'The demand prediction service could not accept the execution':
+    'common.errors.backend.demandDispatchFailed',
   'Failed to parse algorithm response': 'common.errors.backend.algorithmParseFailed',
   'Failed to persist the algorithm response': 'common.errors.backend.algorithmPersistFailed',
   'Failed to serialize the processed algorithm payload':

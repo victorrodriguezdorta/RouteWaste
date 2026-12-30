@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logging of the algorithm (worker and command-line runner).
+
+  Everything goes to stderr: the command-line runner (Docker runner) writes the solution JSON to
+  stdout and the back-end reads the last valid JSON from it, so stdout must stay clean.
+
+  ALGORITHM_WORKER_LOG_FORMAT selects the appender, which is the only one included:
+    text (default)  logback-text.xml: human-readable lines, for local runs.
+    json            logback-json.xml: one JSON document per line (logback JsonEncoder), set by
+                    docker-compose.yml. It includes the MDC: planId and worker (AlgorithmWorker)
+                    and, with the OpenTelemetry Java agent, trace_id and span_id, so a log line
+                    can be joined with its trace.
+  With the agent attached, the same log events are also exported to Loki (OTLP).
+-->
+<configuration>
+  <include resource="logback-${ALGORITHM_WORKER_LOG_FORMAT:-text}.xml"/>
+
+  <!-- The RabbitMQ client logs every recovery attempt at INFO. -->
+  <logger name="com.rabbitmq.client" level="WARN"/>
+
+  <root level="INFO">
+    <appender-ref ref="console"/>
+  </root>
+</configuration>

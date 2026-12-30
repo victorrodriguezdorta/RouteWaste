@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://routewaste.local/contract/v1/algorithm-request.schema.json",
+  "title": "Algorithm request (contract version 1)",
+  "description": "Body of an algorithm.request message: the planning problem the back-end sends to the algorithm. Produced by JacksonAlgorithmExecutionPayloadSerializer (back-end) and read by DeliveryPlanningProblemJsonFileSupplier (algorithm). Unknown properties are allowed so that a producer can add optional fields without breaking older consumers.",
+  "type": "object",
+  "required": ["facilitiesWithVehicles", "selectedContainers", "numberOfDays", "averagePickupTimeMinutes"],
+  "properties": {
+    "facilitiesWithVehicles": {
+      "description": "Facilities that may serve containers, each with the vehicles selected for it.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/facilityWithVehicles" }
+    },
+    "selectedContainers": {
+      "description": "Containers to collect.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/container" }
+    },
+    "numberOfDays": {
+      "description": "Planning horizon in days.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "averagePickupTimeMinutes": {
+      "description": "Average time to empty one container, in minutes.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "collectionStartTime": {
+      "description": "Time of day when the daily route starts (HH:mm). Default 08:00.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"
+    },
+    "averageTransferTimeMinutes": {
+      "description": "Average travelling time between two points, in minutes. Default 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "maxDailyDistanceKilometers": {
+      "description": "Maximum distance, in kilometres, that each vehicle may drive per day, counted as straight-line distance between consecutive stops and including the return to its facility. A vehicle unloads at its facility whenever it is full, as many times as needed, and only visits a container if it can still get back to the facility within this limit; every route ends at the facility. Missing means unlimited.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000
+    },
+    "distanceWeight": {
+      "description": "Weight of the normalised distance in the greedy score.",
+      "type": "number"
+    },
+    "fillWeight": {
+      "description": "Weight of the normalised filling level in the greedy score.",
+      "type": "number"
+    },
+    "maxBudget": {
+      "description": "Maximum budget. Missing means unlimited.",
+      "$ref": "#/$defs/money"
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "quantity": {
+      "description": "A number, or the value object that wraps it (for instance {\"liters\": 76.0}).",
+      "type": ["number", "object"]
+    },
+    "currencyCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "money": {
+      "description": "An amount, or an object with the amount and an ISO 4217 currency (EUR by default). The back-end writes the currency of maxBudget as a code (\"EUR\") and the currency of entity costs as an object ({\"code\": \"EUR\"}); the algorithm only reads the currency of maxBudget.",
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "object",
+          "required": ["amount"],
+          "properties": {
+            "amount": { "type": "number" },
+            "currency": {
+              "anyOf": [
+                { "$ref": "#/$defs/currencyCode" },
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["code"],
+                  "properties": { "code": { "$ref": "#/$defs/currencyCode" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "location": {
+      "type": "object",
+      "required": ["latitude", "longitude", "postalAddress"],
+      "properties": {
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "postalAddress": { "type": "string" },
+        "gisReference": { "type": ["string", "null"] }
+      }
+    },
+    "facilityWithVehicles": {
+      "type": "object",
+      "required": ["facility", "selectedVehicles"],
+      "properties": {
+        "facility": { "$ref": "#/$defs/facility" },
+        "selectedVehicles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/vehicle" }
+        }
+      }
+    },
+    "facility": {
+      "type": "object",
+      "required": ["id", "facilityType", "status", "location"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "facilityType": { "type": "string" },
+        "status": { "type": "string" },
+        "location": { "$ref": "#/$defs/location" },
+        "storageCapacity": { "$ref": "#/$defs/quantity" },
+        "processingCapacity": { "$ref": "#/$defs/quantity" },
+        "unloadingTime": { "$ref": "#/$defs/quantity" },
+        "openingFixedCost": { "$ref": "#/$defs/money" },
+        "currentFillingLevel": { "$ref": "#/$defs/quantity" }
+      }
+    },
+    "vehicle": {
+      "type": "object",
+      "required": ["id", "vehicleType"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "vehicleType": { "type": "string" },
+        "capacityKilograms": { "$ref": "#/$defs/quantity" },
+        "capacityLiters": { "$ref": "#/$defs/quantity" },
+        "costPerKilometer": { "$ref": "#/$defs/money" }
+      }
+    },
+    "container": {
+      "type": "object",
+      "required": ["id", "wasteType", "location"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "wasteType": { "enum": ["ORGANIC", "PACKAGING", "PAPER_CARDBOARD", "GLASS", "RESIDUAL"] },
+        "location": { "$ref": "#/$defs/location" },
+        "capacityLiters": { "$ref": "#/$defs/quantity" },
+        "dailyDemandLitersPerDay": { "$ref": "#/$defs/quantity" },
+        "serviceZone": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

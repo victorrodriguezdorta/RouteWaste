@@ -21,6 +21,7 @@ public class AlgorithmExecutionResponseBodySerializer extends StdSerializer<Algo
     private static final String FIELD_DISTANCE_WEIGHT = "distanceWeight";
     private static final String FIELD_FILL_WEIGHT = "fillWeight";
     private static final String FIELD_MAX_BUDGET = "maxBudget";
+    private static final String FIELD_MAX_DAILY_DISTANCE_KILOMETERS = "maxDailyDistanceKilometers";
     private static final String FIELD_AMOUNT = "amount";
     private static final String FIELD_CURRENCY = "currency";
 
@@ -60,6 +61,9 @@ public class AlgorithmExecutionResponseBodySerializer extends StdSerializer<Algo
         if (value.greedyWeights != null) {
             gen.writeNumberField(FIELD_DISTANCE_WEIGHT, value.greedyWeights.getDistanceWeight());
             gen.writeNumberField(FIELD_FILL_WEIGHT, value.greedyWeights.getFillWeight());
+        }
+        if (value.maxDailyDistanceKilometers != null) {
+            gen.writeNumberField(FIELD_MAX_DAILY_DISTANCE_KILOMETERS, value.maxDailyDistanceKilometers.getValue());
         }
         if (value.maxBudget != null) {
             gen.writeObjectFieldStart(FIELD_MAX_BUDGET);

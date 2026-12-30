@@ -266,6 +266,7 @@ const generalInfo = computed(() => {
     collectionStartTime: plan?.collectionStartTime ?? undefined,
     averageTransferTimeMinutes: plan?.averageTransferTimeMinutes ?? undefined,
     greedyWeights: plan?.greedyWeights ?? undefined,
+    maxDailyDistanceKilometers: plan?.maxDailyDistanceKilometers ?? undefined,
   };
 });
 
@@ -362,6 +363,11 @@ const compactStats = computed<CompactStat[]>(() => {
       key: 'averageTransferTime',
       label: t('infrastructurePlan.show.generalInfo.fields.averageTransferTimeMinutes'),
       value: formatNumber(info.averageTransferTimeMinutes, 'min'),
+    },
+    {
+      key: 'maxDailyDistance',
+      label: t('infrastructurePlan.show.generalInfo.fields.maxDailyDistanceKilometers'),
+      value: formatNumber(info.maxDailyDistanceKilometers, 'km'),
     },
     {
       key: 'greedyWeights',

@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://routewaste.local/contract/v1/demand-result.schema.json",
+  "title": "Demand prediction result (demand contract version 1)",
+  "description": "Body of a demand.completed message. Produced by routewaste_demand.adapter.json_codec (demand worker). The back-end reads containers[] to put the predicted daily demand in the algorithm request of the same execution (the containers themselves are not changed) and stores the whole document for the map of the plan (GET /infrastructure-plans/{id}/demand-prediction). Coordinates are [longitude, latitude] pairs, as in GeoJSON. Unknown properties are allowed.",
+  "type": "object",
+  "required": [
+    "dataset",
+    "parameters",
+    "summary",
+    "containers",
+    "sites",
+    "cells",
+    "warnings"
+  ],
+  "properties": {
+    "dataset": {
+      "type": "object",
+      "required": [
+        "name",
+        "cells",
+        "population",
+        "cellSizeMeters"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "cells": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "population": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cellSizeMeters": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "required": [
+        "radiusMeters",
+        "cellSubdivisions",
+        "colocationToleranceMeters",
+        "litersPerInhabitantPerDay"
+      ],
+      "properties": {
+        "radiusMeters": {
+          "type": "number"
+        },
+        "cellSubdivisions": {
+          "type": "integer"
+        },
+        "colocationToleranceMeters": {
+          "type": "number"
+        },
+        "litersPerInhabitantPerDay": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "containers",
+        "sites",
+        "containersOutOfCoverage",
+        "areaPopulation",
+        "coveredPopulation",
+        "dailyDemandLitersPerDay"
+      ],
+      "properties": {
+        "containers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sites": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "containersOutOfCoverage": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "areaPopulation": {
+          "description": "Population of the cells in cells[] (the map area).",
+          "type": "number",
+          "minimum": 0
+        },
+        "coveredPopulation": {
+          "description": "Inhabitants assigned to some container (within the radius of its site).",
+          "type": "number",
+          "minimum": 0
+        },
+        "dailyDemandLitersPerDay": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "containers": {
+      "description": "One entry per requested container, in request order.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "containerId",
+          "latitude",
+          "longitude",
+          "siteIndex",
+          "capacityShare",
+          "population",
+          "dailyDemandLitersPerDay",
+          "outOfCoverage"
+        ],
+        "properties": {
+          "containerId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wasteType": {
+            "description": "Waste type of the request (informative).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "capacityLiters": {
+            "type": "number",
+            "minimum": 0
+          },
+          "siteIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "capacityShare": {
+            "description": "Share of the site demand (capacity of the container / capacity of the site).",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "population": {
+            "type": "number",
+            "minimum": 0
+          },
+          "dailyDemandLitersPerDay": {
+            "type": "number",
+            "minimum": 0
+          },
+          "outOfCoverage": {
+            "description": "The container lies outside the area of the grid: its demand is not reliable and the back-end keeps the demand of the container for the execution.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "sites": {
+      "description": "Containers at the same point, whatever their waste type.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "latitude",
+          "longitude",
+          "containerIds",
+          "population",
+          "dailyDemandLitersPerDay",
+          "assignedCells",
+          "polygon"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "containerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "population": {
+            "type": "number",
+            "minimum": 0
+          },
+          "dailyDemandLitersPerDay": {
+            "type": "number",
+            "minimum": 0
+          },
+          "assignedCells": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "polygon": {
+            "description": "Exterior ring of the Voronoi region of the site clipped by the radius, without the closing point.",
+            "$ref": "#/$defs/ring"
+          }
+        }
+      }
+    },
+    "cells": {
+      "description": "Cells of the grid around the sites (map area) with the population each site took.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "population",
+          "longitude",
+          "latitude",
+          "rings",
+          "assignments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number",
+            "minimum": 0
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "rings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ring"
+            },
+            "minItems": 1
+          },
+          "assignments": {
+            "description": "[siteIndex, population] pairs. With cellSubdivisions 1 a cell has at most one pair; with more, its samples can fall in several Voronoi regions.",
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "minimum": 0
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "executionMetrics": {
+      "type": "object",
+      "properties": {
+        "predictMillis": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ring": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  }
+}

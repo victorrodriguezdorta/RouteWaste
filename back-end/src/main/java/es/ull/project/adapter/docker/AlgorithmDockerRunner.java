@@ -2,7 +2,6 @@ package es.ull.project.adapter.docker;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import es.ull.project.application.exception.AlgorithmExecutionException;
-import es.ull.project.application.repository.algorithm.AlgorithmRunner;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,21 +10,29 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
  * AlgorithmDockerRunner
  *
- * Docker-based adapter that builds and runs the algorithm container through
- * docker compose and returns the JSON printed by the process.
+ * Docker-based adapter that runs one algorithm container per execution (through docker compose
+ * locally, or {@code docker run -i} with a pre-built image in the Docker stack) and returns the
+ * JSON printed by the process. Used by {@link DockerAlgorithmExecutionDispatcher}, only when
+ * {@code algorithm.runner=docker}.
  */
 @Component
-public class AlgorithmDockerRunner implements AlgorithmRunner {
+@ConditionalOnProperty(prefix = "algorithm", name = "runner", havingValue = "docker")
+public class AlgorithmDockerRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(AlgorithmDockerRunner.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -42,6 +49,9 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
     private static final String ERR_NO_JSON_PAYLOAD = "The algorithm process did not return a JSON payload";
     private static final String ERR_DOCKER_COMMAND_FAILED = "Failed to execute the docker command";
     private static final String ERR_DOCKER_INTERRUPTED = "The docker command execution was interrupted";
+    private static final String ERR_DOCKER_TIMEOUT = "The algorithm container did not finish within ";
+    private static final String OUTPUT_READER_THREAD_NAME = "algorithm-docker-output";
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(10);
     private static final String RUNNER_NAME_DOCKER_COMPOSE = "docker-compose";
     private static final String RUNNER_NAME_DOCKER_IMAGE = "docker-image";
 
@@ -50,6 +60,8 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
     private final String composeFile;
     private final String serviceName;
     private final String dockerImage;
+    private final Duration timeout;
+    private boolean imageBuilt;
 
     /**
      * Creates a runner for unit tests (compose mode, no pre-built image).
@@ -64,6 +76,7 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
         this.composeFile = composeFile;
         this.serviceName = serviceName;
         this.dockerImage = "";
+        this.timeout = DEFAULT_TIMEOUT;
     }
 
     /**
@@ -74,6 +87,7 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
      * @param composeFile      compose file name or relative path
      * @param serviceName      compose service used to run the algorithm
      * @param dockerImage      pre-built image reference; when blank, compose mode is used
+     * @param timeout          maximum duration of one container run
      */
     @Autowired
     public AlgorithmDockerRunner(
@@ -81,7 +95,8 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
             @Value("${algorithm.docker.project-directory:..}") String projectDirectory,
             @Value("${algorithm.docker.compose-file:docker-compose.yml}") String composeFile,
             @Value("${algorithm.docker.service-name:algorithm}") String serviceName,
-            @Value("${algorithm.docker.image:}") String dockerImage) {
+            @Value("${algorithm.docker.image:}") String dockerImage,
+            @Value("${algorithm.docker.timeout:10m}") Duration timeout) {
         this.dockerExecutable = dockerExecutable == null || dockerExecutable.isBlank()
                 ? "docker"
                 : dockerExecutable.trim();
@@ -89,26 +104,25 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
         this.composeFile = composeFile;
         this.serviceName = serviceName;
         this.dockerImage = dockerImage == null ? "" : dockerImage.trim();
+        this.timeout = timeout != null ? timeout : DEFAULT_TIMEOUT;
     }
 
     /**
      * Identifies the run mode: {@code docker-image} (pre-built image, Docker stack) or
-     * {@code docker-compose} (local, rebuilds the image before each run).
+     * {@code docker-compose} (local, builds the image before the first run).
      *
      * @return runner name used in telemetry
      */
-    @Override
     public String getRunnerName() {
         return this.dockerImage.isBlank() ? RUNNER_NAME_DOCKER_COMPOSE : RUNNER_NAME_DOCKER_IMAGE;
     }
 
     /**
-     * Builds the algorithm image and runs it with the provided JSON payload.
+     * Builds the algorithm image (compose mode, first run only) and runs it with the provided JSON payload.
      *
      * @param processedJson JSON payload to send to the algorithm
      * @return raw JSON returned by the container process
      */
-    @Override
     public String run(String processedJson) {
         this.buildAlgorithmImage();
         logger.info("=== ALGORITHM EXECUTION START ===");
@@ -165,8 +179,8 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
     /**
      * Builds the algorithm image before running the container.
      */
-    private void buildAlgorithmImage() {
-        if (!this.dockerImage.isBlank()) {
+    private synchronized void buildAlgorithmImage() {
+        if (!this.dockerImage.isBlank() || this.imageBuilt) {
             return;
         }
         this.executeCommand(List.of(
@@ -176,6 +190,7 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
                 this.composeFile,
                 CMD_BUILD,
                 this.serviceName));
+        this.imageBuilt = true;
     }
 
     /**
@@ -228,8 +243,16 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
                 logger.info("JSON written to stdin successfully");
             }
             logger.info("Reading algorithm output...");
-            String standardOutput = this.readStream(process.getInputStream());
-            int exitCode = process.waitFor();
+            FutureTask<String> outputReader = new FutureTask<>(() -> this.readStream(process.getInputStream()));
+            Thread readerThread = new Thread(outputReader, OUTPUT_READER_THREAD_NAME);
+            readerThread.setDaemon(true);
+            readerThread.start();
+            if (!process.waitFor(this.timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                throw new AlgorithmExecutionException(ERR_DOCKER_TIMEOUT + this.timeout);
+            }
+            String standardOutput = this.awaitOutput(outputReader);
+            int exitCode = process.exitValue();
             logger.info("Docker process exited with code: {}", exitCode);
             if (exitCode != PROCESS_SUCCESS_EXIT_CODE) {
                 logger.error("Docker command failed. Raw output:\n{}", standardOutput);
@@ -243,6 +266,26 @@ public class AlgorithmDockerRunner implements AlgorithmRunner {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AlgorithmExecutionException(ERR_DOCKER_INTERRUPTED, e);
+        }
+    }
+
+    /**
+     * Waits for the output reader of a finished process.
+     *
+     * @param outputReader task reading the process output
+     * @return process output
+     * @throws IOException          when the output cannot be read
+     * @throws InterruptedException when interrupted while waiting
+     */
+    private String awaitOutput(FutureTask<String> outputReader) throws IOException, InterruptedException {
+        try {
+            return outputReader.get();
+        } catch (ExecutionException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof IOException ioException) {
+                throw ioException;
+            }
+            throw new IOException(cause);
         }
     }
 

@@ -13,9 +13,11 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.Currency;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
+import es.ull.project.domain.valueobject.demand.DemandPredictionParameters;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +37,18 @@ public class AlgorithmExecutionRequestBodyDeserializer extends JsonDeserializer<
     private static final String FIELD_AVERAGE_TRANSFER_TIME_MINUTES = "averageTransferTimeMinutes";
     private static final String FIELD_DISTANCE_WEIGHT = "distanceWeight";
     private static final String FIELD_FILL_WEIGHT = "fillWeight";
+    private static final String FIELD_MAX_DAILY_DISTANCE_KILOMETERS = "maxDailyDistanceKilometers";
+    private static final String FIELD_DEMAND_PREDICTION = "demandPrediction";
+    private static final String FIELD_ENABLED = "enabled";
+    private static final String FIELD_RADIUS_METERS = "radiusMeters";
+    private static final String FIELD_CELL_SUBDIVISIONS = "cellSubdivisions";
+    private static final String FIELD_LITERS_PER_INHABITANT_PER_DAY = "litersPerInhabitantPerDay";
+    private static final String FIELD_SEPARATOR = ".";
+    private static final String ERR_MUST_BE_OBJECT = "Must be an object";
+    private static final String ERR_MUST_BE_NUMBER = "Must be a number";
+    private static final String ERR_MUST_BE_INTEGER = "Must be an integer";
+    private static final String ERR_MUST_BE_BOOLEAN = "Must be a boolean";
+    private static final String ERR_REQUIRED = "Field is required";
 
     /**
      * Deserializes JSON content into an AlgorithmExecutionRequestBody.
@@ -57,7 +71,9 @@ public class AlgorithmExecutionRequestBodyDeserializer extends JsonDeserializer<
         CollectionStartTime collectionStartTime = parseCollectionStartTime(rootNode, errors);
         AverageTransferTimeMinutes averageTransferTimeMinutes = parseAverageTransferTimeMinutes(rootNode, errors);
         GreedyWeights greedyWeights = parseGreedyWeights(rootNode, errors);
+        MaxDailyDistanceKilometers maxDailyDistanceKilometers = this.parseMaxDailyDistance(rootNode, errors);
         MaximumBudget maxBudget = parseMaximumBudget(rootNode, errors);
+        DemandPredictionParameters demandPrediction = this.parseDemandPrediction(rootNode, errors);
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
         }
@@ -69,8 +85,122 @@ public class AlgorithmExecutionRequestBodyDeserializer extends JsonDeserializer<
         requestBody.collectionStartTime = collectionStartTime;
         requestBody.averageTransferTimeMinutes = averageTransferTimeMinutes;
         requestBody.greedyWeights = greedyWeights;
+        requestBody.maxDailyDistanceKilometers = maxDailyDistanceKilometers;
         requestBody.maxBudget = maxBudget;
+        requestBody.demandPrediction = demandPrediction;
         return requestBody;
+    }
+
+    /**
+     * Parses the optional daily demand prediction:
+     * {@code {"enabled": true, "radiusMeters": 300, "cellSubdivisions": 1, "litersPerInhabitantPerDay": 7.2}}.
+     * Only {@code radiusMeters} is required; {@code enabled: false} (or no object) means no prediction.
+     *
+     * @param rootNode the root JSON node
+     * @param errors validation errors collected during parsing
+     * @return parsed parameters, or null when absent, disabled or invalid
+     */
+    private DemandPredictionParameters parseDemandPrediction(JsonNode rootNode, List<FieldError> errors) {
+        JsonNode node = rootNode.get(FIELD_DEMAND_PREDICTION);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (!node.isObject()) {
+            errors.add(new FieldError(FIELD_DEMAND_PREDICTION, ERR_MUST_BE_OBJECT));
+            return null;
+        }
+        JsonNode enabled = node.get(FIELD_ENABLED);
+        if (enabled != null && !enabled.isNull()) {
+            if (!enabled.isBoolean()) {
+                errors.add(new FieldError(this.demandField(FIELD_ENABLED), ERR_MUST_BE_BOOLEAN));
+                return null;
+            }
+            if (!enabled.asBoolean()) {
+                return null;
+            }
+        }
+        int errorCount = errors.size();
+        Double radius = this.parseRadius(node, errors);
+        int subdivisions = this.parseCellSubdivisions(node, errors);
+        double rate = this.parseGenerationRate(node, errors);
+        if (errors.size() > errorCount) {
+            return null;
+        }
+        try {
+            return new DemandPredictionParameters(radius, subdivisions, rate);
+        } catch (IllegalArgumentException e) {
+            errors.add(new FieldError(FIELD_DEMAND_PREDICTION, e.getMessage()));
+            return null;
+        }
+    }
+
+    /**
+     * Parses the required radius of the demand prediction.
+     *
+     * @param node demand prediction node
+     * @param errors validation errors collected during parsing
+     * @return radius in metres, or null when absent or invalid
+     */
+    private Double parseRadius(JsonNode node, List<FieldError> errors) {
+        JsonNode radius = node.get(FIELD_RADIUS_METERS);
+        if (radius == null || radius.isNull()) {
+            errors.add(new FieldError(this.demandField(FIELD_RADIUS_METERS), ERR_REQUIRED));
+            return null;
+        }
+        if (!radius.isNumber()) {
+            errors.add(new FieldError(this.demandField(FIELD_RADIUS_METERS), ERR_MUST_BE_NUMBER));
+            return null;
+        }
+        return radius.asDouble();
+    }
+
+    /**
+     * Parses the optional number of samples per side of a grid cell.
+     *
+     * @param node demand prediction node
+     * @param errors validation errors collected during parsing
+     * @return cell subdivisions (the default when absent)
+     */
+    private int parseCellSubdivisions(JsonNode node, List<FieldError> errors) {
+        JsonNode subdivisions = node.get(FIELD_CELL_SUBDIVISIONS);
+        if (subdivisions == null || subdivisions.isNull()) {
+            return DemandPredictionParameters.DEFAULT_CELL_SUBDIVISIONS;
+        }
+        if (!subdivisions.isIntegralNumber()) {
+            errors.add(new FieldError(this.demandField(FIELD_CELL_SUBDIVISIONS), ERR_MUST_BE_INTEGER));
+            return DemandPredictionParameters.DEFAULT_CELL_SUBDIVISIONS;
+        }
+        return subdivisions.asInt();
+    }
+
+    /**
+     * Parses the optional generation rate: litres of waste per inhabitant and day, the same for
+     * every container (the prediction does not separate waste types).
+     *
+     * @param node demand prediction node
+     * @param errors validation errors collected during parsing
+     * @return litres per inhabitant and day (the default when absent)
+     */
+    private double parseGenerationRate(JsonNode node, List<FieldError> errors) {
+        JsonNode rate = node.get(FIELD_LITERS_PER_INHABITANT_PER_DAY);
+        if (rate == null || rate.isNull()) {
+            return DemandPredictionParameters.DEFAULT_LITERS_PER_INHABITANT_PER_DAY;
+        }
+        if (!rate.isNumber()) {
+            errors.add(new FieldError(this.demandField(FIELD_LITERS_PER_INHABITANT_PER_DAY), ERR_MUST_BE_NUMBER));
+            return DemandPredictionParameters.DEFAULT_LITERS_PER_INHABITANT_PER_DAY;
+        }
+        return rate.asDouble();
+    }
+
+    /**
+     * Returns the path of a field of the demand prediction object.
+     *
+     * @param field field name
+     * @return {@code demandPrediction.<field>}
+     */
+    private String demandField(String field) {
+        return FIELD_DEMAND_PREDICTION + FIELD_SEPARATOR + field;
     }
 
     /**
@@ -202,6 +332,30 @@ public class AlgorithmExecutionRequestBodyDeserializer extends JsonDeserializer<
             return new AverageTransferTimeMinutes(rootNode.get(FIELD_AVERAGE_TRANSFER_TIME_MINUTES).asInt());
         } catch (IllegalArgumentException e) {
             errors.add(new FieldError(FIELD_AVERAGE_TRANSFER_TIME_MINUTES, e.getMessage()));
+            return null;
+        }
+    }
+
+    /**
+     * Parses the optional maximum distance, in kilometres, that each vehicle may drive per day.
+     *
+     * @param rootNode the root JSON node
+     * @param errors validation errors collected during parsing
+     * @return parsed limit, or null when absent or invalid
+     */
+    private MaxDailyDistanceKilometers parseMaxDailyDistance(JsonNode rootNode, List<FieldError> errors) {
+        JsonNode node = rootNode.get(FIELD_MAX_DAILY_DISTANCE_KILOMETERS);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (!node.isNumber()) {
+            errors.add(new FieldError(FIELD_MAX_DAILY_DISTANCE_KILOMETERS, ERR_MUST_BE_NUMBER));
+            return null;
+        }
+        try {
+            return new MaxDailyDistanceKilometers(node.asDouble());
+        } catch (IllegalArgumentException e) {
+            errors.add(new FieldError(FIELD_MAX_DAILY_DISTANCE_KILOMETERS, e.getMessage()));
             return null;
         }
     }

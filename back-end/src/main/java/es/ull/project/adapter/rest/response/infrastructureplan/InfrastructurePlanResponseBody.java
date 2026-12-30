@@ -11,6 +11,7 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.capacity.CollectedVolumeLiters;
 import es.ull.project.domain.valueobject.capacity.CollectedWeightKilograms;
@@ -116,6 +117,11 @@ public class InfrastructurePlanResponseBody {
     public GreedyWeights greedyWeights;
 
     /**
+     * Maximum distance, in kilometres, that each vehicle could drive per day (absent when not limited)
+     */
+    public MaxDailyDistanceKilometers maxDailyDistanceKilometers;
+
+    /**
      * Timestamp when the algorithm execution was performed (ISO 8601)
      */
     public ExecutedAt executedAt;
@@ -126,7 +132,7 @@ public class InfrastructurePlanResponseBody {
     public InfrastructurePlanValidityState validityState;
 
     /**
-     * Lifecycle state of the algorithm execution (RUNNING, COMPLETED, FAILED).
+     * Lifecycle state of the algorithm execution (QUEUED, RUNNING, COMPLETED, FAILED).
      */
     public InfrastructurePlanExecutionState executionState;
 

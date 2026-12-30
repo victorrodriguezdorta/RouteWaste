@@ -1,0 +1,304 @@
+asyncapi: 3.0.0
+info:
+  title: RouteWaste demand prediction messaging
+  version: 1.0.0
+  description: |
+    Contract between the RouteWaste back-end and the demand prediction workers (Python, `demand/`).
+    When an algorithm execution asks for it, the back-end publishes the selected containers to
+    `demand.requests` before running the algorithm. A worker estimates the daily demand of each
+    container from a population grid (discrete Voronoi diagram clipped by a radius; for now every
+    container is treated the same, whatever its waste type) and publishes `completed` (prediction
+    JSON) or `failed` (error text) to `demand.results`. The back-end then puts the predicted demand
+    in the algorithm request of that execution only (the containers themselves are not changed),
+    stores the prediction with the plan and hands the execution to the algorithm workers
+    (`asyncapi.yaml`).
+
+    **Single source of truth.** The back-end (`RabbitMqDemandTopology`) and the worker
+    (`routewaste_demand.messaging.topology`) keep their own constants, and the contract tests of
+    both modules (`DemandMessagingContractTests` / `tests/test_contract.py`) check them against this
+    document. Change this file first.
+
+    **Versioning.** The major number of `info.version` is sent in the `routewaste-contract-version`
+    header of every message. It is independent of the algorithm contract version. A worker rejects
+    requests with another version (it publishes `demand.failed`), and the back-end fails the plan of
+    a result with another version.
+
+    **Delivery guarantees.** Same as the algorithm channel: persistent messages, publisher confirms,
+    manual acknowledgement after the answer is confirmed, quorum queues dead-lettered after
+    `x-delivery-limit` deliveries. Results are applied idempotently by the back-end.
+  contact:
+    name: RouteWaste (TFG, Universidad de La Laguna)
+  tags:
+    - name: demand
+    - name: rabbitmq
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: 'rabbitmq:5672'
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: RabbitMQ broker of the Docker stack (`localhost:5672` from the host).
+
+channels:
+  demandRequest:
+    address: demand.request
+    title: Demand prediction requests
+    description: Containers whose daily demand has to be predicted.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      demandRequest:
+        $ref: '#/components/messages/demandRequest'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.demand
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: demand.requests
+      arguments:
+        x-queue-type: quorum
+        x-delivery-limit: 3
+        x-dead-letter-exchange: routewaste.demand.dlx
+        x-dead-letter-routing-key: demand.request.dead
+
+  demandResult:
+    address: demand.result
+    title: Demand prediction results
+    description: Answers published by the demand workers.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      demandCompleted:
+        $ref: '#/components/messages/demandCompleted'
+      demandFailed:
+        $ref: '#/components/messages/demandFailed'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.demand
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: demand.results
+      arguments:
+        x-queue-type: quorum
+        x-delivery-limit: 5
+        x-dead-letter-exchange: routewaste.demand.dlx
+        x-dead-letter-routing-key: demand.result.dead
+
+  demandRequestDeadLetter:
+    address: demand.request.dead
+    title: Dead-lettered demand requests
+    description: Requests no worker could finish after the delivery limit.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      demandRequest:
+        $ref: '#/components/messages/demandRequest'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.demand.dlx
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: demand.requests.dead-letter
+      arguments:
+        x-queue-type: quorum
+
+  demandResultDeadLetter:
+    address: demand.result.dead
+    title: Dead-lettered demand results
+    description: Results the back-end could not apply after the delivery limit.
+    servers:
+      - $ref: '#/servers/rabbitmq'
+    messages:
+      demandCompleted:
+        $ref: '#/components/messages/demandCompleted'
+      demandFailed:
+        $ref: '#/components/messages/demandFailed'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: routewaste.demand.dlx
+          type: direct
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+    x-routewaste-queue:
+      name: demand.results.dead-letter
+      arguments:
+        x-queue-type: quorum
+
+operations:
+  publishDemandRequest:
+    action: send
+    title: Back-end publishes a demand request
+    summary: RabbitMqDemandPredictionDispatcher, after storing the plan as QUEUED.
+    channel:
+      $ref: '#/channels/demandRequest'
+    bindings:
+      amqp:
+        deliveryMode: 2
+        mandatory: false
+        bindingVersion: 0.3.0
+  consumeDemandRequest:
+    action: receive
+    title: Worker predicts the demand
+    summary: DemandWorker (prefetch 1, manual ack after the answer is confirmed).
+    channel:
+      $ref: '#/channels/demandRequest'
+    bindings:
+      amqp:
+        ack: true
+        bindingVersion: 0.3.0
+  publishDemandResult:
+    action: send
+    title: Worker publishes completed / failed
+    channel:
+      $ref: '#/channels/demandResult'
+    bindings:
+      amqp:
+        deliveryMode: 2
+        mandatory: true
+        bindingVersion: 0.3.0
+  consumeDemandResult:
+    action: receive
+    title: Back-end applies the demands to the execution and dispatches the algorithm
+    summary: RabbitMqDemandResultListener.
+    channel:
+      $ref: '#/channels/demandResult'
+    bindings:
+      amqp:
+        ack: true
+        bindingVersion: 0.3.0
+  consumeDeadLetteredDemandRequest:
+    action: receive
+    title: Back-end fails the plan of a dead-lettered request
+    channel:
+      $ref: '#/channels/demandRequestDeadLetter'
+  consumeDeadLetteredDemandResult:
+    action: receive
+    title: Back-end fails the plan of a dead-lettered result
+    channel:
+      $ref: '#/channels/demandResultDeadLetter'
+
+components:
+  messages:
+    demandRequest:
+      name: demand.request
+      title: Containers and prediction parameters
+      contentType: application/json
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/requestHeaders'
+      payload:
+        $ref: './schemas/demand-request.schema.json'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: demand.request
+          bindingVersion: 0.3.0
+
+    demandCompleted:
+      name: demand.completed
+      title: Demand predicted
+      contentType: application/json
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/resultHeaders'
+      payload:
+        $ref: './schemas/demand-result.schema.json'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: demand.completed
+          bindingVersion: 0.3.0
+
+    demandFailed:
+      name: demand.failed
+      title: Demand not predicted
+      description: >-
+        The request was invalid, the prediction threw an error, or the request used an unsupported
+        contract version. The body is shown to the user as the failure reason of the plan.
+      contentType: text/plain
+      correlationId:
+        $ref: '#/components/correlationIds/planId'
+      headers:
+        $ref: '#/components/schemas/resultHeaders'
+      payload:
+        type: string
+        maxLength: 1000
+        examples:
+          - 'Demand prediction failed: radiusMeters must be between 1.0 and 10000.0'
+      bindings:
+        amqp:
+          contentEncoding: UTF-8
+          messageType: demand.failed
+          bindingVersion: 0.3.0
+
+  correlationIds:
+    planId:
+      description: The AMQP correlation_id property is the id of the infrastructure plan (also in routewaste-plan-id).
+      location: '$message.header#/routewaste-plan-id'
+
+  schemas:
+    epochMicros:
+      description: Instant in microseconds since the Unix epoch.
+      type: integer
+      minimum: 0
+
+    requestHeaders:
+      description: >-
+        Besides these, the back-end sends the execution ticket of the algorithm contract
+        (`routewaste-runner`, `routewaste-facilities`... see `asyncapi.yaml`), which the worker
+        copies back untouched.
+      type: object
+      required:
+        - routewaste-contract-version
+        - routewaste-plan-id
+      properties:
+        routewaste-contract-version:
+          description: Major version of this contract.
+          type: integer
+          const: 1
+        routewaste-plan-id:
+          type: string
+          format: uuid
+        routewaste-demand-requested-at:
+          $ref: '#/components/schemas/epochMicros'
+
+    resultHeaders:
+      description: >-
+        The worker copies every request header except the broker ones (x-*), so the back-end
+        needs no state while it waits, and adds its own.
+      allOf:
+        - $ref: '#/components/schemas/requestHeaders'
+        - type: object
+          properties:
+            routewaste-demand-worker:
+              description: Worker that processed the request (container host name).
+              type: string
+            routewaste-demand-started-at:
+              $ref: '#/components/schemas/epochMicros'
+            routewaste-demand-finished-at:
+              $ref: '#/components/schemas/epochMicros'

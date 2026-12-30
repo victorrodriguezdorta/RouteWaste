@@ -3,6 +3,7 @@ package com.ull.domain;
 import com.ull.domain.entity.Container;
 import com.ull.domain.entity.FacilityWithVehicles;
 import com.ull.domain.valueobject.algorithm.GreedyWeights;
+import com.ull.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import com.ull.domain.valueobject.cost.MaximumBudget;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -60,6 +61,12 @@ public class DeliveryPlanningProblem {
    * <p>Balances the distance penalty against the container fill reward.
    */
   private final GreedyWeights greedyWeights;
+  /**
+   * Maximum distance each vehicle may drive per day, including the return to its facility.
+   *
+   * <p>Null means that the daily driving distance is not limited.
+   */
+  private final MaxDailyDistanceKilometers maxDailyDistance;
   private final List<FacilityWithVehicles> facilitiesWithVehicles;
   private final List<Container> containers;
 
@@ -127,6 +134,41 @@ public class DeliveryPlanningProblem {
       LocalTime collectionStartTime,
       int averageTransferTimeMinutes,
       GreedyWeights greedyWeights) {
+    this(
+        averagePickupTimeMinutes,
+        numberOfDays,
+        facilitiesWithVehicles,
+        containers,
+        maxBudget,
+        collectionStartTime,
+        averageTransferTimeMinutes,
+        greedyWeights,
+        null);
+  }
+
+  /**
+   * Creates a fully initialised planning problem including the daily driving limit of the vehicles.
+   *
+   * @param averagePickupTimeMinutes   average pickup time at each container stop, in minutes
+   * @param numberOfDays               planning horizon in days
+   * @param facilitiesWithVehicles     facilities paired with their assigned vehicles
+   * @param containers                 containers to be collected during the planning horizon
+   * @param maxBudget                  maximum budget for the planning horizon
+   * @param collectionStartTime        time of day when the collection journey starts
+   * @param averageTransferTimeMinutes average travelling time between points, in minutes
+   * @param greedyWeights              weights applied to the greedy selection score
+   * @param maxDailyDistance           maximum distance per vehicle and day, or null for no limit
+   */
+  public DeliveryPlanningProblem(
+      int averagePickupTimeMinutes,
+      int numberOfDays,
+      List<FacilityWithVehicles> facilitiesWithVehicles,
+      List<Container> containers,
+      MaximumBudget maxBudget,
+      LocalTime collectionStartTime,
+      int averageTransferTimeMinutes,
+      GreedyWeights greedyWeights,
+      MaxDailyDistanceKilometers maxDailyDistance) {
     validateAveragePickupTime(averagePickupTimeMinutes);
     validateNumberOfDays(numberOfDays);
     validateFacilities(facilitiesWithVehicles);
@@ -138,6 +180,7 @@ public class DeliveryPlanningProblem {
     this.collectionStartTime = collectionStartTime != null ? collectionStartTime : DEFAULT_COLLECTION_START_TIME;
     this.averageTransferTimeMinutes = averageTransferTimeMinutes;
     this.greedyWeights = greedyWeights != null ? greedyWeights : GreedyWeights.defaultWeights();
+    this.maxDailyDistance = maxDailyDistance;
     this.facilitiesWithVehicles = new ArrayList<>(facilitiesWithVehicles);
     this.containers = new ArrayList<>(containers);
   }
@@ -252,6 +295,15 @@ public class DeliveryPlanningProblem {
   }
 
   /**
+   * Returns the maximum distance each vehicle may drive per day.
+   *
+   * @return maximum daily distance, or null when the driving distance is not limited
+   */
+  public MaxDailyDistanceKilometers getMaxDailyDistance() {
+    return this.maxDailyDistance;
+  }
+
+  /**
    * Returns an unmodifiable view of the facilities-with-vehicles list.
    *
    * @return the facilities with their assigned vehicles
@@ -297,12 +349,13 @@ public class DeliveryPlanningProblem {
     return String.format(
         "DeliveryPlanningProblem{averagePickupTimeMinutes=%d, numberOfDays=%d,"
             + " collectionStartTime=%s, averageTransferTimeMinutes=%d, greedyWeights=%s,"
-            + " facilities=%d, containers=%d}",
+            + " maxDailyDistance=%s, facilities=%d, containers=%d}",
         this.averagePickupTimeMinutes,
         this.numberOfDays,
         this.collectionStartTime,
         this.averageTransferTimeMinutes,
         this.greedyWeights,
+        this.maxDailyDistance,
         this.facilitiesWithVehicles.size(),
         this.containers.size());
   }

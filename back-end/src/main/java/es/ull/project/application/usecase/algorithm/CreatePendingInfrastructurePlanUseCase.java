@@ -6,6 +6,7 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
 
@@ -15,7 +16,7 @@ import es.ull.project.domain.valueobject.cost.MaximumBudget;
 public interface CreatePendingInfrastructurePlanUseCase {
 
     /**
-     * Creates and stores an infrastructure plan in {@code RUNNING} state with request metadata only.
+     * Creates and stores an infrastructure plan in {@code QUEUED} state with request metadata only.
      *
      * @param numberOfDays               planning horizon from the client request
      * @param averagePickupTimeMinutes     average pickup time from the client request
@@ -24,6 +25,7 @@ public interface CreatePendingInfrastructurePlanUseCase {
      * @param greedyWeights              greedy scoring weights from the client request
      * @param maxBudget                    maximum budget from the client request (required)
      * @param executionRequestJson         JSON snapshot of the client execution request
+     * @param maxDailyDistanceKilometers   maximum distance per vehicle and day, or null when not limited
      * @return the persisted placeholder plan
      */
     InfrastructurePlan createPending(
@@ -33,5 +35,6 @@ public interface CreatePendingInfrastructurePlanUseCase {
             AverageTransferTimeMinutes averageTransferTimeMinutes,
             GreedyWeights greedyWeights,
             MaximumBudget maxBudget,
-            AlgorithmJsonPayload executionRequestJson);
+            AlgorithmJsonPayload executionRequestJson,
+            MaxDailyDistanceKilometers maxDailyDistanceKilometers);
 }

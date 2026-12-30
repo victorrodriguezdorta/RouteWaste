@@ -125,7 +125,9 @@
         "invalidJsonFile": "Invalid JSON file",
         "invalidJsonFileWithDetail": "Invalid JSON file: {detail}",
         "failedToFetch": "Could not reach the server. Check your connection and try again.",
-        "networkError": "A network error occurred. Please try again."
+        "networkError": "A network error occurred. Please try again.",
+        "demandDispatchFailed": "The demand prediction service is unavailable: try again later",
+        "algorithmDispatchFailed": "The algorithm runner is unavailable: try again later"
       },
       "store": {
         "invalidVehicleData": "Invalid vehicle data",
@@ -488,6 +490,7 @@
           "obsolete": "Obsolete"
         },
         "execution": {
+          "queued": "Queued",
           "running": "Executing",
           "failed": "Failed"
         },
@@ -513,6 +516,7 @@
       "title": "Infrastructure plan details",
       "loading": "Loading infrastructure plan...",
       "execution": {
+        "queued": "This plan is queued. Return to the list and wait until it finishes.",
         "running": "This plan is still executing. Return to the list and wait until it finishes.",
         "failed": "Algorithm execution failed for this plan."
       },
@@ -536,6 +540,7 @@
           "averagePickupTimeMinutes": "Average Pickup Time (min)",
           "collectionStartTime": "Collection Start Time",
           "averageTransferTimeMinutes": "Average Transfer Time (min)",
+          "maxDailyDistanceKilometers": "Maximum daily distance per truck",
           "greedyWeights": "Greedy Weights",
           "distanceWeight": "Distance",
           "fillWeight": "Fill",
@@ -641,6 +646,69 @@
             "noData": "No data"
           }
         }
+      },
+      "tabs": {
+        "dailyPlans": "Daily plans",
+        "demandPrediction": "Demand prediction"
+      }
+    },
+    "demandPrediction": {
+      "appliedContainers": "Containers with predicted demand",
+      "coveredPopulation": "Covered population",
+      "executionDemand": "Daily demand in the execution",
+      "litersPerDay": "L/day",
+      "parameters": "Parameters",
+      "parametersValue": "Radius {radius} m · {subdivisions}×{subdivisions} · {rate} L/inhabitant/day",
+      "note": "The demand of the containers is not changed: the predicted one was only used in this algorithm execution. The prediction treats every container the same, whatever its waste type.",
+      "filters": {
+        "name": "Search by name",
+        "wasteTypes": "Waste types",
+        "statuses": "Status",
+        "all": "All",
+        "clear": "Clear filters"
+      },
+      "showRegions": "Voronoi regions",
+      "showHeatmap": "Heatmap",
+      "dataset": "Data: {name} ({size} m cells)",
+      "mapLabel": "Demand prediction map: population per cell, Voronoi regions and containers",
+      "legend": {
+        "population": "Inhabitants per cell",
+        "outsideRadius": "Outside the radius of every container",
+        "region": "Voronoi region (clipped to {radius} m)",
+        "container": "Container",
+        "outOfCoverage": "Outside the map coverage",
+        "selected": "Selected",
+        "filteredRegion": "Region without visible containers (filtered)"
+      },
+      "table": {
+        "title": "Demand per container",
+        "shown": "Showing {shown} of {total} containers · {demand} L/day in the execution",
+        "container": "Container",
+        "wasteType": "Type",
+        "capacity": "Capacity (L)",
+        "share": "Share",
+        "population": "Inhabitants",
+        "previous": "Current (L/day)",
+        "predicted": "Predicted (L/day)",
+        "status": "Status",
+        "empty": "No container matches the filters"
+      },
+      "status": {
+        "applied": "Prediction applied",
+        "unchanged": "Unchanged",
+        "outOfCoverage": "Out of coverage"
+      },
+      "tooltip": {
+        "population": "{value} inhabitants",
+        "demand": "{value} L/day",
+        "change": "{previous} → {predicted} L/day",
+        "share": "Capacity share: {value}",
+        "cell": "{value} inhabitants in the cell",
+        "assignedTo": "Assigned to: {names}"
+      },
+      "warnings": {
+        "outOfCoverage": "{count} container(s) lie outside the population map: the execution used their current demand.",
+        "noPopulation": "{count} container(s) have no inhabitants within {radius} m: their predicted demand is 0."
       }
     }
   },
@@ -704,6 +772,11 @@
         "averageTransferTime": "Average Transfer Time (minutes)",
         "averageTransferTimePlaceholder": "E.g.: 10",
         "averageTransferTimeError": "Transfer time cannot be negative",
+        "maxDailyDistance": "Maximum daily distance per truck",
+        "maxDailyDistancePlaceholder": "E.g.: 19",
+        "maxDailyDistanceUnit": "km",
+        "maxDailyDistanceError": "Must be greater than 0 and at most {max} km",
+        "maxDailyDistanceHint": "Straight-line, including the return to the facility (by road, about 1.3 times more). The truck unloads as many times as it needs.",
         "greedyWeights": "Greedy Scoring Weights",
         "distanceWeight": "Distance",
         "fillWeight": "Fill",
@@ -717,7 +790,24 @@
         "noContainersSelected": "No containers selected",
         "days": "days",
         "minutes": "minutes",
-        "jsonPreview": "JSON to send to backend:"
+        "jsonPreview": "JSON to send to backend:",
+        "demandPrediction": {
+          "enable": "Predict the daily demand from the population heatmap",
+          "hint": "Before running the algorithm, the demand service shares the population of the grid among all the selected containers, whatever their waste type (discrete Voronoi clipped by the radius). The predicted demand is only used in this execution: the containers are not changed.",
+          "radius": "Catchment radius",
+          "radiusError": "The radius must be between 1 and 10000 m",
+          "radiusHint": "Longest distance an inhabitant walks to their container",
+          "subdivisions": "Subdivisions per cell",
+          "subdivisionsError": "Must be an integer between 1 and 10",
+          "subdivisionsHint": "Splits each 250 m cell into n×n points for a finer split (1 = no subdivision)",
+          "rate": "Generation per inhabitant",
+          "rateUnit": "L/inhabitant/day",
+          "rateError": "Must be between 0 and 1000 L/inhabitant/day",
+          "rateHint": "Mixed waste, as if nothing were recycled (default {rate} L/inhabitant/day)",
+          "summaryLabel": "Demand prediction",
+          "summaryEnabled": "Enabled: radius {radius} m, {subdivisions} subdivision(s) per cell, {rate} L/inhabitant/day",
+          "summaryDisabled": "Disabled (the current container demand is used)"
+        }
       }
     }
   },

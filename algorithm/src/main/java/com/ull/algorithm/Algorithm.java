@@ -14,6 +14,7 @@ import com.ull.domain.entity.Vehicle;
 import com.ull.domain.enumerate.ContainerStatus;
 import com.ull.domain.enumerate.WasteType;
 import com.ull.domain.valueobject.algorithm.GreedyWeights;
+import com.ull.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import com.ull.domain.valueobject.converter.WasteVolumeToMassConverter;
 
 import java.time.LocalDate;
@@ -32,8 +33,10 @@ import java.util.Map;
  * <p>Current implementation:
  * Phase 1: Clusterization by distance - each container is assigned to the nearest facility.
  * Phase 2: Day-by-day greedy routing - each vehicle repeatedly selects the next container
- * balancing proximity and fill percentage, can unload at the facility, and may continue
- * collecting on the same day.
+ * balancing proximity and fill percentage. It unloads at its facility whenever it is full, as
+ * many times as needed, and keeps collecting until nothing is pending or until no container can
+ * be visited without exceeding the maximum daily distance (counting the way back). Every route
+ * ends at the facility.
  * Phase 3: Container state monitoring - tracks the remaining liters after each simulated day.
  */
 public class Algorithm {
@@ -41,7 +44,6 @@ public class Algorithm {
   public static final String PROBLEM_NOT_DEFINED = "Problem is not defined";
 
   private static final double EPSILON = 0.000001;
-  private static final int MAX_FACILITY_VISITS = 3;
   private static final int MIN_NUMBER_OF_DAYS = 1;
   private static final double OVERFLOW_SCORE_BONUS = 1.5;
   private static final double FULL_FILL_PERCENTAGE = 100.0;
@@ -204,7 +206,10 @@ public class Algorithm {
    * Builds a greedy route for a daily plan by repeatedly visiting the best-scored container
    * with pending liters. Selection balances distance from the current location and the container
    * fill percentage for the day. When the vehicle becomes full, it returns to the facility,
-   * unloads, and continues serving pending work on the same day.
+   * unloads, and continues serving pending work on the same day, without a limit on the number
+   * of unloads. A container is only a candidate when the vehicle can reach it and then drive back
+   * to the facility within the maximum daily distance, so the limit is never exceeded. The route
+   * always ends at the facility.
    *
    * @param solution the solution receiving per-stop container state snapshots
    * @param dailyPlan the daily plan to populate
@@ -227,30 +232,27 @@ public class Algorithm {
     if (!hasRouteCapacityConfigured(vehicle)) {
       return;
     }
+    double maxDailyDistanceMeters = maxDailyDistanceMeters();
     double vehicleCurrentLoadLiters = 0.0;
     double vehicleCurrentLoadKilograms = 0.0;
     Object currentLocation = facility;
-    int facilityVisits = MIN_NUMBER_OF_DAYS;
     LocalTime currentTime = problem.getCollectionStartTime();
     int transferMinutes = problem.getAverageTransferTimeMinutes();
     int pickupMinutes = problem.getAveragePickupTimeMinutes();
     while (hasPendingLiters(availableContainers)) {
       if (isVehicleLoadFull(vehicle, vehicleCurrentLoadLiters, vehicleCurrentLoadKilograms)) {
-        if (facilityVisits >= MAX_FACILITY_VISITS) {
-          break;
-        }
         currentTime = returnToFacilityAndUnload(dailyPlan, vehicle, currentLocation, facility, currentTime);
         vehicleCurrentLoadLiters = 0.0;
         vehicleCurrentLoadKilograms = 0.0;
         currentLocation = facility;
-        facilityVisits++;
         continue;
       }
-      if (facilityVisits >= MAX_FACILITY_VISITS
-          && (vehicleCurrentLoadLiters > EPSILON || vehicleCurrentLoadKilograms > EPSILON)) {
-        break;
-      }
-      Container nextContainer = findNextCollectableContainer(currentLocation, availableContainers);
+      double remainingDistanceMeters = maxDailyDistanceMeters - dailyPlan.getTotalDistanceMeters();
+      Container nextContainer = findNextCollectableContainer(
+          currentLocation,
+          availableContainers,
+          facility,
+          remainingDistanceMeters);
       if (nextContainer == null) {
         break;
       }
@@ -267,14 +269,13 @@ public class Algorithm {
           remainingLiters,
           remainingKilograms);
       if (collectedLiters <= EPSILON) {
-        if (facilityVisits >= MAX_FACILITY_VISITS) {
+        if (!hasLoad(vehicleCurrentLoadLiters, vehicleCurrentLoadKilograms)) {
           break;
         }
         currentTime = returnToFacilityAndUnload(dailyPlan, vehicle, currentLocation, facility, currentTime);
         vehicleCurrentLoadLiters = 0.0;
         vehicleCurrentLoadKilograms = 0.0;
         currentLocation = facility;
-        facilityVisits++;
         continue;
       }
       double collectedKilograms = WasteVolumeToMassConverter.litersToKilograms(
@@ -305,22 +306,31 @@ public class Algorithm {
       vehicle.updateCurrentLoadLiters(vehicleCurrentLoadLiters);
       vehicle.updateCurrentLoadKilograms(vehicleCurrentLoadKilograms);
       currentLocation = nextContainer;
-      if (isVehicleLoadFull(vehicle, vehicleCurrentLoadLiters, vehicleCurrentLoadKilograms)) {
-        if (facilityVisits >= MAX_FACILITY_VISITS) {
-          break;
-        }
-        currentTime = returnToFacilityAndUnload(dailyPlan, vehicle, currentLocation, facility, currentTime);
-        vehicleCurrentLoadLiters = 0.0;
-        vehicleCurrentLoadKilograms = 0.0;
-        currentLocation = facility;
-        facilityVisits++;
-      }
     }
-    if ((vehicleCurrentLoadLiters > EPSILON || vehicleCurrentLoadKilograms > EPSILON)
-        && facilityVisits < MAX_FACILITY_VISITS) {
+    if (currentLocation != facility) {
       returnToFacilityAndUnload(dailyPlan, vehicle, currentLocation, facility, currentTime);
-      facilityVisits++;
     }
+  }
+
+  /**
+   * Returns the maximum distance a vehicle may drive per day, in metres.
+   *
+   * @return the configured limit, or positive infinity when the problem does not limit it
+   */
+  private double maxDailyDistanceMeters() {
+    MaxDailyDistanceKilometers maxDailyDistance = problem.getMaxDailyDistance();
+    return maxDailyDistance != null ? maxDailyDistance.getMeters() : Double.POSITIVE_INFINITY;
+  }
+
+  /**
+   * Returns whether the vehicle carries any waste.
+   *
+   * @param currentLoadLiters current liter load
+   * @param currentLoadKilograms current kilogram load
+   * @return true when the vehicle is not empty
+   */
+  private boolean hasLoad(double currentLoadLiters, double currentLoadKilograms) {
+    return currentLoadLiters > EPSILON || currentLoadKilograms > EPSILON;
   }
 
   /**
@@ -579,16 +589,22 @@ public class Algorithm {
   /**
    * Finds the next container to collect using a greedy score that balances distance and fill
    * percentage. Lower scores are preferred. Overflowed containers receive additional priority.
+   * Only containers the vehicle can reach and then leave to get back to its facility within the
+   * remaining daily distance are considered; the score is normalised among those candidates.
    *
    * @param currentLocation current facility or container location anchor
    * @param containers candidate containers
+   * @param facility facility where the route must end
+   * @param remainingDistanceMeters distance the vehicle may still drive today, in metres
    * @return best-scored collectable container, or null when none can be collected
    */
-  private Container findNextCollectableContainer(Object currentLocation, List<Container> containers) {
-    Container bestContainer = null;
-    double bestScore = Double.MAX_VALUE;
-    double bestFillPercentage = -1.0;
-    double bestDistance = Double.MAX_VALUE;
+  private Container findNextCollectableContainer(
+      Object currentLocation,
+      List<Container> containers,
+      Facility facility,
+      double remainingDistanceMeters) {
+    List<Container> candidates = new ArrayList<>();
+    List<Double> candidateDistances = new ArrayList<>();
     double maxDistance = 0.0;
     double maxFillPercentage = 0.0;
     for (Container container : containers) {
@@ -600,42 +616,43 @@ public class Algorithm {
       }
       try {
         double distance = calculateDistanceToContainer(currentLocation, container);
+        double returnDistance = container.calculateDistanceTo(facility);
+        if (distance + returnDistance > remainingDistanceMeters + EPSILON) {
+          continue;
+        }
         double fillPercentage = getFillPercentage(container);
+        candidates.add(container);
+        candidateDistances.add(distance);
         maxDistance = Math.max(maxDistance, distance);
         maxFillPercentage = Math.max(maxFillPercentage, fillPercentage);
       } catch (Exception e) {
         continue;
       }
     }
-    for (Container container : containers) {
-      if (container == null || container.getLocation() == null) {
-        continue;
-      }
-      if (getPendingLiters(container) <= EPSILON) {
-        continue;
-      }
-      try {
-        double distance = calculateDistanceToContainer(currentLocation, container);
-        double fillPercentage = getFillPercentage(container);
-        double score = computeContainerSelectionScore(
-            distance,
-            fillPercentage,
-            maxDistance,
-            maxFillPercentage);
-        if (isBetterContainerCandidate(
-            score,
-            fillPercentage,
-            distance,
-            bestScore,
-            bestFillPercentage,
-            bestDistance)) {
-          bestScore = score;
-          bestFillPercentage = fillPercentage;
-          bestDistance = distance;
-          bestContainer = container;
-        }
-      } catch (Exception e) {
-        continue;
+    Container bestContainer = null;
+    double bestScore = Double.MAX_VALUE;
+    double bestFillPercentage = -1.0;
+    double bestDistance = Double.MAX_VALUE;
+    for (int index = 0; index < candidates.size(); index++) {
+      Container container = candidates.get(index);
+      double distance = candidateDistances.get(index);
+      double fillPercentage = getFillPercentage(container);
+      double score = computeContainerSelectionScore(
+          distance,
+          fillPercentage,
+          maxDistance,
+          maxFillPercentage);
+      if (isBetterContainerCandidate(
+          score,
+          fillPercentage,
+          distance,
+          bestScore,
+          bestFillPercentage,
+          bestDistance)) {
+        bestScore = score;
+        bestFillPercentage = fillPercentage;
+        bestDistance = distance;
+        bestContainer = container;
       }
     }
     return bestContainer;

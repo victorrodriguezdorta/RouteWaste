@@ -50,7 +50,8 @@ public final class InfrastructurePlanListDocumentMapper {
         InfrastructurePlanExecutionState executionState =
                 InfrastructurePlanExecutionState.fromStoredString(document.getString(MongoFields.EXECUTION_STATE));
         if (validityState == InfrastructurePlanValidityState.VALID
-                && executionState == InfrastructurePlanExecutionState.RUNNING) {
+                && (executionState == InfrastructurePlanExecutionState.RUNNING
+                        || executionState == InfrastructurePlanExecutionState.QUEUED)) {
             validityState = InfrastructurePlanValidityState.RUNNING;
         }
         String failureReason = document.getString(MongoFields.FAILURE_REASON);

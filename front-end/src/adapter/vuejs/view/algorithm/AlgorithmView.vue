@@ -166,7 +166,7 @@
 
           >
 
-            {{ item.validityLabel }}
+            {{ item.executionLabel }}
 
           </v-chip>
 
@@ -202,7 +202,7 @@
 
               indeterminate
 
-              color="warning"
+              :color="item.planStatusColor"
 
               size="24"
 
@@ -354,7 +354,7 @@ import { ButtonTooltip, ErrorMessage } from '@ull-tfg/ull-tfg-vue';
 
 import { storeToRefs } from 'pinia';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import { useI18n } from 'vue-i18n';
 
@@ -375,6 +375,7 @@ import {
   infrastructurePlanExecutionStateFromString,
   infrastructurePlanExecutionStateLabel,
   infrastructurePlanPlanStatusChipColor,
+  isInfrastructurePlanExecutionInProgress,
 
 } from '@/domain/enumerate/infrastructure-plan-execution-state';
 
@@ -386,6 +387,8 @@ import {
 } from '@/domain/enumerate/infrastructure-plan-validity-state';
 
 
+
+const PLAN_REFRESH_DEBOUNCE_MS = 300;
 
 const { t } = useI18n();
 
@@ -504,7 +507,7 @@ const infrastructureItems = computed(() => {
     const executionLabel =
       infrastructurePlanExecutionStateLabel(t, executionState) ?? validityLabel;
 
-    const isRunning = executionState === InfrastructurePlanExecutionState.RUNNING;
+    const isRunning = isInfrastructurePlanExecutionInProgress(executionState);
     const isFailed = executionState === InfrastructurePlanExecutionState.FAILED;
     const isCompleted = executionState === InfrastructurePlanExecutionState.COMPLETED;
 
@@ -562,9 +565,41 @@ const loadPlans = async (page: number, size: number, sortBy?: string, sortOrder?
 
 
 
-useInfrastructurePlanExecutionEvents(() => {
+// Several plans can change state at once (queued -> running -> completed): refresh the list once.
+let planRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 
-  void infrastructurePlanStore.refreshCurrentPlans();
+const scheduleRefreshCurrentPlans = () => {
+
+  if (planRefreshTimer) {
+
+    return;
+
+  }
+
+  planRefreshTimer = setTimeout(() => {
+
+    planRefreshTimer = undefined;
+
+    void infrastructurePlanStore.refreshCurrentPlans();
+
+  }, PLAN_REFRESH_DEBOUNCE_MS);
+
+};
+
+// Events sent while the stream was down are lost: refresh the list when it reconnects.
+useInfrastructurePlanExecutionEvents(scheduleRefreshCurrentPlans, {
+
+  onReconnected: scheduleRefreshCurrentPlans,
+
+});
+
+onUnmounted(() => {
+
+  if (planRefreshTimer) {
+
+    clearTimeout(planRefreshTimer);
+
+  }
 
 });
 

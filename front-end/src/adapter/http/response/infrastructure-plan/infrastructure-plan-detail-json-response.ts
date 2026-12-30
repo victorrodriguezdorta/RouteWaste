@@ -20,6 +20,8 @@ export interface InfrastructurePlanDetailJsonResponse {
   averageTransferTimeMinutes?: number;
   /** Greedy scoring weights used by the algorithm */
   greedyWeights?: InfrastructurePlanGreedyWeightsJsonResponse;
+  /** Kilometres every truck could drive per day (straight-line, return included) */
+  maxDailyDistanceKilometers?: number;
   totalCollectedKilograms?: number;
   totalCollectedLiters?: number;
   maxBudget?: InfrastructurePlanMoneyJsonResponse;
@@ -34,7 +36,7 @@ export interface InfrastructurePlanDetailJsonResponse {
   containerStateMonitoring?: ContainerDailyStateJsonResponse[];
   /** Backend: VALID | OBSOLETE */
   validityState?: string;
-  /** Backend: RUNNING | COMPLETED | FAILED */
+  /** Backend: QUEUED | RUNNING | COMPLETED | FAILED */
   executionState?: string;
   /** Present when executionState is FAILED */
   failureReason?: string | null;

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://routewaste.local/contract/v1/algorithm-solution.schema.json",
+  "title": "Algorithm solution (contract version 1)",
+  "description": "Body of an algorithm.completed message (and stdout of the command-line runner): the plan computed by the algorithm. Produced by DeliveryPlanningSolutionToJson + AlgorithmPipeline (algorithm) and read by PersistAlgorithmExecutionResultService (back-end). Unknown properties are allowed.",
+  "type": "object",
+  "required": ["executedAt", "status", "clusters", "dailyPlans", "containerStateMonitoring"],
+  "properties": {
+    "executedAt": {
+      "description": "Instant the algorithm ran (ISO 8601).",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "description": "Quality of the solution.",
+      "enum": ["OPTIMAL", "SUBOPTIMAL", "INFEASIBLE"]
+    },
+    "totalCollectedKilograms": { "type": "number", "minimum": 0 },
+    "totalCollectedLiters": { "type": "number", "minimum": 0 },
+    "totalDistanceMeters": { "type": "number", "minimum": 0 },
+    "maxBudget": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {
+        "amount": { "type": "number" },
+        "currency": { "type": ["string", "null"] }
+      }
+    },
+    "clusters": {
+      "description": "Phase 1: containers assigned to each facility.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/cluster" }
+    },
+    "dailyPlans": {
+      "description": "Phase 2: one route per facility, vehicle and day.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/dailyPlan" }
+    },
+    "containerStateMonitoring": {
+      "description": "Phase 3: daily state of each container.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/containerState" }
+    },
+    "executionMetrics": {
+      "description": "Optional timings reported by the algorithm, in milliseconds (readInputMillis, parseMillis, solveMillis, serializeMillis, jvmStartupMillis).",
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "entityReference": {
+      "description": "An entity id, or an object with its id.",
+      "oneOf": [
+        { "$ref": "#/$defs/uuid" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": { "id": { "$ref": "#/$defs/uuid" } }
+        }
+      ]
+    },
+    "time": {
+      "type": ["string", "null"],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"
+    },
+    "cluster": {
+      "type": "object",
+      "required": ["facility", "assignedContainers"],
+      "properties": {
+        "facility": { "$ref": "#/$defs/entityReference" },
+        "assignedContainers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entityReference" }
+        }
+      }
+    },
+    "dailyPlan": {
+      "type": "object",
+      "required": ["facilityId", "serviceDate", "vehicle", "stops"],
+      "properties": {
+        "facilityId": { "$ref": "#/$defs/uuid" },
+        "serviceDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "planDay": { "type": "integer", "minimum": 1 },
+        "vehicle": { "$ref": "#/$defs/entityReference" },
+        "totalCollectedKilograms": { "type": "number", "minimum": 0 },
+        "totalCollectedLiters": { "type": "number", "minimum": 0 },
+        "totalDistanceMeters": { "type": "number", "minimum": 0 },
+        "stops": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stop" }
+        }
+      }
+    },
+    "stop": {
+      "type": "object",
+      "required": ["sequence", "type"],
+      "properties": {
+        "sequence": { "type": "integer", "minimum": 0 },
+        "type": { "enum": ["CONTAINER", "FACILITY"] },
+        "containerId": {
+          "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }]
+        },
+        "collectedAt": { "$ref": "#/$defs/time" },
+        "collectedKilograms": { "type": "number", "minimum": 0 },
+        "collectedLiters": { "type": "number", "minimum": 0 },
+        "containerActualLiters": { "type": "number", "minimum": 0 },
+        "distanceFromPreviousMeters": { "type": "number", "minimum": 0 },
+        "cumulativeDistanceMeters": { "type": "number", "minimum": 0 },
+        "alerts": { "type": "array" }
+      }
+    },
+    "containerState": {
+      "type": "object",
+      "required": ["containerId", "planDay", "status"],
+      "properties": {
+        "containerId": { "$ref": "#/$defs/uuid" },
+        "planDay": { "type": "integer", "minimum": 1 },
+        "time": { "$ref": "#/$defs/time" },
+        "dailyFillingLiters": { "type": "number", "minimum": 0 },
+        "dailyFillingLitersBeforeCollection": { "type": ["number", "null"], "minimum": 0 },
+        "containerCapacityLiters": { "type": "number", "minimum": 0 },
+        "dailyDemandLitersPerDay": { "type": "number", "minimum": 0 },
+        "status": { "enum": ["CORRECT", "OVERFLOWED"] }
+      }
+    }
+  }
+}

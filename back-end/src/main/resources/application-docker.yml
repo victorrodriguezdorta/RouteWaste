@@ -1,5 +1,6 @@
 # Active when the back-end runs inside Docker Compose (profile "docker").
-# Uses the host Docker socket to run the pre-built algorithm image.
+# Only used with the Docker runner (ALGORITHM_RUNNER=docker): runs the pre-built algorithm image
+# through the host Docker socket, which docker-compose.docker-runner.yml mounts.
 algorithm:
   docker:
     executable: /usr/local/bin/docker

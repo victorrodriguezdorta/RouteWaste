@@ -1,21 +1,29 @@
 package es.ull.project.configuration;
 
 import es.ull.project.application.repository.ContainerDailyStateRepository;
+import es.ull.project.application.repository.algorithm.PendingAlgorithmExecutionRepository;
+import es.ull.project.application.repository.demand.DemandPredictionDispatcher;
+import es.ull.project.application.repository.demand.DemandPredictionRepository;
+import es.ull.project.application.service.demand.CompleteDemandPredictionService;
+import es.ull.project.application.service.demand.ReadDemandPredictionService;
+import es.ull.project.application.usecase.demand.CompleteDemandPredictionUseCase;
+import es.ull.project.application.usecase.demand.ReadDemandPredictionUseCase;
 import es.ull.project.application.repository.ContainerRepository;
 import es.ull.project.application.repository.DailyPlanRepository;
 import es.ull.project.application.repository.FacilityRepository;
 import es.ull.project.application.repository.InfrastructurePlanRepository;
 import es.ull.project.application.repository.ServiceAssignmentRepository;
 import es.ull.project.application.repository.VehicleRepository;
+import es.ull.project.application.repository.algorithm.AlgorithmExecutionDispatcher;
 import es.ull.project.application.repository.algorithm.AlgorithmExecutionPayloadSerializer;
-import es.ull.project.application.repository.algorithm.AlgorithmRunner;
 import es.ull.project.application.repository.infrastructureplan.InfrastructurePlanExecutionNotifier;
 import es.ull.project.application.repository.observability.AlgorithmExecutionTelemetry;
+import es.ull.project.application.service.algorithm.CompleteAlgorithmExecutionService;
 import es.ull.project.application.service.algorithm.CreatePendingInfrastructurePlanService;
 import es.ull.project.application.service.algorithm.ExecuteAlgorithmService;
+import es.ull.project.application.service.algorithm.FailStaleAlgorithmExecutionsService;
 import es.ull.project.application.service.algorithm.PersistAlgorithmExecutionResultService;
-import es.ull.project.application.service.algorithm.RunAlgorithmExecutionJobService;
-import es.ull.project.application.service.algorithm.RunAlgorithmService;
+import es.ull.project.application.service.algorithm.StartAlgorithmExecutionService;
 import es.ull.project.application.service.container.BulkCreateContainersService;
 import es.ull.project.application.service.container.CreateContainerService;
 import es.ull.project.application.service.container.DeleteContainerService;
@@ -37,12 +45,12 @@ import es.ull.project.application.service.vehicle.CreateVehicleService;
 import es.ull.project.application.service.vehicle.DeleteVehicleService;
 import es.ull.project.application.service.vehicle.ReadVehicleService;
 import es.ull.project.application.service.vehicle.UpdateVehicleService;
+import es.ull.project.application.usecase.algorithm.CompleteAlgorithmExecutionUseCase;
 import es.ull.project.application.usecase.algorithm.CreatePendingInfrastructurePlanUseCase;
 import es.ull.project.application.usecase.algorithm.ExecuteAlgorithmUseCase;
+import es.ull.project.application.usecase.algorithm.FailStaleAlgorithmExecutionsUseCase;
 import es.ull.project.application.usecase.algorithm.PersistAlgorithmExecutionResultUseCase;
-import es.ull.project.application.usecase.algorithm.RunAlgorithmExecutionJobAsyncUseCase;
-import es.ull.project.application.usecase.algorithm.RunAlgorithmExecutionJobUseCase;
-import es.ull.project.application.usecase.algorithm.RunAlgorithmUseCase;
+import es.ull.project.application.usecase.algorithm.StartAlgorithmExecutionUseCase;
 import es.ull.project.application.usecase.container.BulkCreateContainersUseCase;
 import es.ull.project.application.usecase.container.CreateContainerUseCase;
 import es.ull.project.application.usecase.container.DeleteContainerUseCase;
@@ -64,6 +72,7 @@ import es.ull.project.application.usecase.vehicle.CreateVehicleUseCase;
 import es.ull.project.application.usecase.vehicle.DeleteVehicleUseCase;
 import es.ull.project.application.usecase.vehicle.ReadVehicleUseCase;
 import es.ull.project.application.usecase.vehicle.UpdateVehicleUseCase;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -104,18 +113,7 @@ public class ServiceConfiguration {
     }
 
     /**
-     * Creates the service bean that delegates algorithm execution to the runner.
-     *
-     * @param algorithmRunner the port implementation that runs the optimisation algorithm
-     * @return configured {@link RunAlgorithmService} instance
-     */
-    @Bean
-    public RunAlgorithmUseCase runAlgorithmService(AlgorithmRunner algorithmRunner) {
-        return new RunAlgorithmService(algorithmRunner);
-    }
-
-    /**
-     * Creates the service bean that stores a RUNNING infrastructure plan placeholder before async execution.
+     * Creates the service bean that stores a QUEUED infrastructure plan placeholder before dispatching.
      *
      * @param infrastructurePlanRepository repository for infrastructure plan persistence
      * @return configured {@link CreatePendingInfrastructurePlanService} instance
@@ -127,43 +125,136 @@ public class ServiceConfiguration {
     }
 
     /**
-     * Exposes asynchronous algorithm job execution to adapters.
+     * Clock used to timestamp the milestones of algorithm executions.
      *
-     * @param runAlgorithmExecutionJobUseCase synchronous job use case
-     * @return async runner delegating to the job use case
+     * @return UTC system clock
      */
     @Bean
-    public RunAlgorithmExecutionJobAsyncUseCase runAlgorithmExecutionJobAsyncUseCase(
-            RunAlgorithmExecutionJobUseCase runAlgorithmExecutionJobUseCase) {
-        return new AsyncRunAlgorithmExecutionJobRunner(runAlgorithmExecutionJobUseCase);
+    public Clock algorithmExecutionClock() {
+        return Clock.systemUTC();
     }
 
     /**
-     * Creates the service bean that runs the asynchronous algorithm execution pipeline.
+     * Creates the service bean that accepts algorithm executions and hands them to the runner.
      *
-     * @param executeAlgorithmUseCase                resolves request identifiers
-     * @param runAlgorithmUseCase                    invokes the external algorithm runner
-     * @param persistAlgorithmExecutionResultUseCase completes or fails the pending plan
-     * @param executionNotifier                      notifies clients of plan state changes
+     * @param executeAlgorithmUseCase                resolves and validates request identifiers
      * @param payloadSerializer                      builds JSON for the algorithm runner
-     * @param algorithmExecutionTelemetry            records traces and metrics of each execution
-     * @return configured {@link RunAlgorithmExecutionJobService} instance
+     * @param createPendingInfrastructurePlanUseCase stores the QUEUED plan
+     * @param persistAlgorithmExecutionResultUseCase fails the plan when it cannot be dispatched
+     * @param dispatcher                             runner selected with {@code algorithm.runner}
+     * @param demandPredictionDispatcher             demand service (RabbitMQ, or unavailable with the Docker runner)
+     * @param pendingAlgorithmExecutionRepository    keeps the algorithm input while the demand is predicted
+     * @param executionNotifier                      notifies clients of plan state changes
+     * @param algorithmExecutionClock                clock for the execution milestones
+     * @return configured {@link StartAlgorithmExecutionService} instance
      */
     @Bean
-    public RunAlgorithmExecutionJobUseCase runAlgorithmExecutionJobService(
+    public StartAlgorithmExecutionUseCase startAlgorithmExecutionService(
             ExecuteAlgorithmUseCase executeAlgorithmUseCase,
-            RunAlgorithmUseCase runAlgorithmUseCase,
-            PersistAlgorithmExecutionResultUseCase persistAlgorithmExecutionResultUseCase,
-            InfrastructurePlanExecutionNotifier executionNotifier,
             AlgorithmExecutionPayloadSerializer payloadSerializer,
-            AlgorithmExecutionTelemetry algorithmExecutionTelemetry) {
-        return new RunAlgorithmExecutionJobService(
+            CreatePendingInfrastructurePlanUseCase createPendingInfrastructurePlanUseCase,
+            PersistAlgorithmExecutionResultUseCase persistAlgorithmExecutionResultUseCase,
+            AlgorithmExecutionDispatcher dispatcher,
+            DemandPredictionDispatcher demandPredictionDispatcher,
+            PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository,
+            InfrastructurePlanExecutionNotifier executionNotifier,
+            Clock algorithmExecutionClock) {
+        return new StartAlgorithmExecutionService(
                 executeAlgorithmUseCase,
-                runAlgorithmUseCase,
-                persistAlgorithmExecutionResultUseCase,
-                executionNotifier,
                 payloadSerializer,
-                algorithmExecutionTelemetry);
+                createPendingInfrastructurePlanUseCase,
+                persistAlgorithmExecutionResultUseCase,
+                dispatcher,
+                demandPredictionDispatcher,
+                pendingAlgorithmExecutionRepository,
+                executionNotifier,
+                algorithmExecutionClock);
+    }
+
+    /**
+     * Creates the service bean that applies the daily demand predicted before an execution and
+     * dispatches its algorithm.
+     *
+     * @param infrastructurePlanRepository        finds the plan waiting for the prediction
+     * @param pendingAlgorithmExecutionRepository algorithm inputs waiting for a prediction
+     * @param demandPredictionRepository          stores the prediction of each plan
+     * @param payloadSerializer                   reads and replaces the demands of the algorithm input
+     * @param dispatcher                          runner selected with {@code algorithm.runner}
+     * @param completeAlgorithmExecutionUseCase   fails plans and records their telemetry
+     * @param algorithmExecutionClock             clock for the execution milestones
+     * @return configured {@link CompleteDemandPredictionService} instance
+     */
+    @Bean
+    public CompleteDemandPredictionUseCase completeDemandPredictionService(
+            InfrastructurePlanRepository infrastructurePlanRepository,
+            PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository,
+            DemandPredictionRepository demandPredictionRepository,
+            AlgorithmExecutionPayloadSerializer payloadSerializer,
+            AlgorithmExecutionDispatcher dispatcher,
+            CompleteAlgorithmExecutionUseCase completeAlgorithmExecutionUseCase,
+            Clock algorithmExecutionClock) {
+        return new CompleteDemandPredictionService(
+                infrastructurePlanRepository,
+                pendingAlgorithmExecutionRepository,
+                demandPredictionRepository,
+                payloadSerializer,
+                dispatcher,
+                completeAlgorithmExecutionUseCase,
+                algorithmExecutionClock);
+    }
+
+    /**
+     * Creates the service bean that returns the demand prediction of a plan.
+     *
+     * @param demandPredictionRepository stored predictions
+     * @return configured {@link ReadDemandPredictionService} instance
+     */
+    @Bean
+    public ReadDemandPredictionUseCase readDemandPredictionService(
+            DemandPredictionRepository demandPredictionRepository) {
+        return new ReadDemandPredictionService(demandPredictionRepository);
+    }
+
+    /**
+     * Creates the service bean that applies what the algorithm runners report (start, result, failure).
+     *
+     * @param persistAlgorithmExecutionResultUseCase stores the solution or the failure
+     * @param infrastructurePlanRepository           reads and updates plans
+     * @param executionNotifier                      notifies clients of plan state changes
+     * @param algorithmExecutionTelemetry            records traces and metrics of each execution
+     * @param algorithmExecutionClock                clock for the reception of results
+     * @return configured {@link CompleteAlgorithmExecutionService} instance
+     */
+    @Bean
+    public CompleteAlgorithmExecutionUseCase completeAlgorithmExecutionService(
+            PersistAlgorithmExecutionResultUseCase persistAlgorithmExecutionResultUseCase,
+            InfrastructurePlanRepository infrastructurePlanRepository,
+            InfrastructurePlanExecutionNotifier executionNotifier,
+            AlgorithmExecutionTelemetry algorithmExecutionTelemetry,
+            Clock algorithmExecutionClock) {
+        return new CompleteAlgorithmExecutionService(
+                persistAlgorithmExecutionResultUseCase,
+                infrastructurePlanRepository,
+                executionNotifier,
+                algorithmExecutionTelemetry,
+                algorithmExecutionClock);
+    }
+
+    /**
+     * Creates the service bean that fails executions that will never finish.
+     *
+     * @param infrastructurePlanRepository           finds plans in progress
+     * @param persistAlgorithmExecutionResultUseCase marks plans as failed
+     * @param executionNotifier                      notifies clients of plan state changes
+     * @return configured {@link FailStaleAlgorithmExecutionsService} instance
+     */
+    @Bean
+    public FailStaleAlgorithmExecutionsUseCase failStaleAlgorithmExecutionsService(
+            InfrastructurePlanRepository infrastructurePlanRepository,
+            PersistAlgorithmExecutionResultUseCase persistAlgorithmExecutionResultUseCase,
+            InfrastructurePlanExecutionNotifier executionNotifier) {
+        return new FailStaleAlgorithmExecutionsService(
+                infrastructurePlanRepository, persistAlgorithmExecutionResultUseCase, executionNotifier);
     }
 
     /**
@@ -418,6 +509,8 @@ public class ServiceConfiguration {
      * @param dailyPlanRepository            repository for associated daily plans
      * @param serviceAssignmentRepository    repository for associated service assignments
      * @param containerDailyStateRepository  repository for container monitoring snapshots
+     * @param demandPredictionRepository     repository for the demand prediction of the plan
+     * @param pendingAlgorithmExecutionRepository algorithm input waiting for a demand prediction
      * @return configured {@link DeleteInfrastructurePlanService} instance
      */
     @Bean
@@ -425,9 +518,12 @@ public class ServiceConfiguration {
             InfrastructurePlanRepository repository,
             DailyPlanRepository dailyPlanRepository,
             ServiceAssignmentRepository serviceAssignmentRepository,
-            ContainerDailyStateRepository containerDailyStateRepository) {
+            ContainerDailyStateRepository containerDailyStateRepository,
+            DemandPredictionRepository demandPredictionRepository,
+            PendingAlgorithmExecutionRepository pendingAlgorithmExecutionRepository) {
         return new DeleteInfrastructurePlanService(
-                repository, dailyPlanRepository, serviceAssignmentRepository, containerDailyStateRepository);
+                repository, dailyPlanRepository, serviceAssignmentRepository, containerDailyStateRepository,
+                demandPredictionRepository, pendingAlgorithmExecutionRepository);
     }
 
     /**

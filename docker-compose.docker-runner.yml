@@ -1,0 +1,26 @@
+# Docker runner (only to compare with the RabbitMQ workers): one algorithm container per execution.
+#
+#   npm run start:docker-runner        (= npm start -- --runner docker, or ALGORITHM_RUNNER=docker in .env)
+#   docker compose -f docker-compose.yml -f docker-compose.docker-runner.yml --profile full up -d
+#
+# The back-end gets the host Docker socket and runs "docker run -i sensor-app_algorithm:latest"
+# for each execution on a bounded thread pool (algorithm.docker.max-concurrency). RabbitMQ and the
+# algorithm and demand workers are moved to a profile nobody enables, so they do not run nor use
+# memory. Demand prediction needs RabbitMQ: with this runner an execution that asks for it fails.
+services:
+  back-end:
+    environment:
+      - ALGORITHM_RUNNER=docker
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      rabbitmq: !reset null
+
+  rabbitmq:
+    profiles: !override ["docker-runner-disabled"]
+
+  algorithm-worker:
+    profiles: !override ["docker-runner-disabled"]
+
+  demand-worker:
+    profiles: !override ["docker-runner-disabled"]

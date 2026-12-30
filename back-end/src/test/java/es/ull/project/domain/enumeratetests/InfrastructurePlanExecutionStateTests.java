@@ -14,6 +14,9 @@ class InfrastructurePlanExecutionStateTests {
     private static final String EMPTY_STORED_VALUE = "";
     private static final String UNKNOWN_STORED_VALUE = "unknown";
     private static final String RUNNING_STORED_VALUE = "RUNNING";
+    private static final String QUEUED_STORED_VALUE = "QUEUED";
+    private static final String QUEUED_LOWER_CASE = " queued ";
+    private static final int QUEUED_INDEX = 0;
 
     /**
      * Should convert a valid state name and reject invalid names.
@@ -45,6 +48,20 @@ class InfrastructurePlanExecutionStateTests {
         assertEquals(
                 InfrastructurePlanExecutionState.RUNNING,
                 InfrastructurePlanExecutionState.fromStoredString(RUNNING_STORED_VALUE));
+        assertEquals(
+                InfrastructurePlanExecutionState.QUEUED,
+                InfrastructurePlanExecutionState.fromStoredString(QUEUED_STORED_VALUE));
+    }
+
+    /**
+     * Should parse the queued state, the first state of an execution.
+     */
+    @Test
+    void queuedStateIsParsedAndComesFirst() {
+        assertEquals(InfrastructurePlanExecutionState.QUEUED,
+                InfrastructurePlanExecutionState.fromString(QUEUED_LOWER_CASE));
+        assertTrue(InfrastructurePlanExecutionState.isValid(QUEUED_STORED_VALUE));
+        assertEquals(QUEUED_INDEX, InfrastructurePlanExecutionState.indexOf(QUEUED_STORED_VALUE));
     }
 
     /**

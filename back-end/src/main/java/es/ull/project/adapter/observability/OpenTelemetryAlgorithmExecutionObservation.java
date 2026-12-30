@@ -9,18 +9,22 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.function.Supplier;
 
 /**
  * Observation of one algorithm execution backed by an OpenTelemetry span.
  *
- * <p>The execution span is current on the creating thread until {@link #close()}, so spans created
- * meanwhile (phases, and MongoDB or HTTP spans from the Java agent) become its children.
+ * <p>The execution span starts when the request was accepted, which may be long before this
+ * observation is created (the result of a queued execution arrives on another thread). It is
+ * current on the creating thread until {@link #close()}, so spans created meanwhile (phases, and
+ * MongoDB spans from the Java agent) become its children.
  */
 class OpenTelemetryAlgorithmExecutionObservation implements AlgorithmExecutionObservation {
 
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
     private static final double MILLIS_PER_SECOND = 1_000.0;
+    private static final long NO_DURATION = 0L;
 
     private final Tracer tracer;
     private final DoubleHistogram executionDuration;
@@ -28,7 +32,7 @@ class OpenTelemetryAlgorithmExecutionObservation implements AlgorithmExecutionOb
     private final String runnerName;
     private final Span span;
     private final Scope scope;
-    private final long startNanos;
+    private final Instant startedAt;
     private boolean failed;
     private boolean closed;
 
@@ -40,20 +44,22 @@ class OpenTelemetryAlgorithmExecutionObservation implements AlgorithmExecutionOb
      * @param phaseDuration     histogram of phase durations
      * @param runnerName        algorithm runner in use
      * @param span              started execution span
+     * @param startedAt         time the execution request was accepted (start of the span)
      */
     OpenTelemetryAlgorithmExecutionObservation(
             Tracer tracer,
             DoubleHistogram executionDuration,
             DoubleHistogram phaseDuration,
             String runnerName,
-            Span span) {
+            Span span,
+            Instant startedAt) {
         this.tracer = tracer;
         this.executionDuration = executionDuration;
         this.phaseDuration = phaseDuration;
         this.runnerName = runnerName;
         this.span = span;
         this.scope = span.makeCurrent();
-        this.startNanos = System.nanoTime();
+        this.startedAt = startedAt;
     }
 
     /**
@@ -85,6 +91,31 @@ class OpenTelemetryAlgorithmExecutionObservation implements AlgorithmExecutionOb
             phaseSpan.setAttribute(OpenTelemetryAlgorithmExecutionTelemetry.SPAN_OUTCOME, outcome);
             phaseSpan.end();
         }
+    }
+
+    /**
+     * Records a phase that already happened as a child span with its real start and end, and as a
+     * metric. Ignored when the end is before the start (clock skew between hosts).
+     *
+     * @param phase phase being recorded
+     * @param start time the phase started
+     * @param end   time the phase ended
+     */
+    @Override
+    public void recordPhase(AlgorithmExecutionPhase phase, Instant start, Instant end) {
+        if (phase == null || start == null || end == null || end.isBefore(start)) {
+            return;
+        }
+        double seconds = Duration.between(start, end).toNanos() / NANOS_PER_SECOND;
+        this.phaseDuration.record(seconds,
+                this.phaseAttributes(phase, OpenTelemetryAlgorithmExecutionTelemetry.OUTCOME_COMPLETED));
+        this.tracer.spanBuilder(OpenTelemetryAlgorithmExecutionTelemetry.PHASE_SPAN_PREFIX + phase.getName())
+                .setStartTimestamp(start)
+                .setAttribute(OpenTelemetryAlgorithmExecutionTelemetry.SPAN_PHASE, phase.getName())
+                .setAttribute(OpenTelemetryAlgorithmExecutionTelemetry.SPAN_OUTCOME,
+                        OpenTelemetryAlgorithmExecutionTelemetry.OUTCOME_COMPLETED)
+                .startSpan()
+                .end(end);
     }
 
     /**
@@ -133,7 +164,8 @@ class OpenTelemetryAlgorithmExecutionObservation implements AlgorithmExecutionOb
         String outcome = this.failed
                 ? OpenTelemetryAlgorithmExecutionTelemetry.OUTCOME_FAILED
                 : OpenTelemetryAlgorithmExecutionTelemetry.OUTCOME_COMPLETED;
-        double seconds = (System.nanoTime() - this.startNanos) / NANOS_PER_SECOND;
+        Duration total = Duration.between(this.startedAt, Instant.now());
+        double seconds = Math.max(total.toNanos(), NO_DURATION) / NANOS_PER_SECOND;
         this.executionDuration.record(seconds, Attributes.of(
                 OpenTelemetryAlgorithmExecutionTelemetry.METRIC_RUNNER, this.runnerName,
                 OpenTelemetryAlgorithmExecutionTelemetry.METRIC_OUTCOME, outcome));

@@ -46,7 +46,7 @@ public class InfrastructurePlanListResponseBody {
     public InfrastructurePlanValidityState validityState;
 
     /**
-     * Lifecycle state of the algorithm execution (RUNNING, COMPLETED, FAILED).
+     * Lifecycle state of the algorithm execution (QUEUED, RUNNING, COMPLETED, FAILED).
      */
     public InfrastructurePlanExecutionState executionState;
 

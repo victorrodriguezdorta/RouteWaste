@@ -6,10 +6,16 @@
 //   npm start -- --observability      also start Grafana/otel-lgtm and attach the OpenTelemetry
 //                                     agent to the back-end (same as `npm run start:observability`
 //                                     or OBSERVABILITY=true in .env). Off by default.
+//   npm start -- --runner docker      run the algorithm with one container per execution instead of
+//                                     the RabbitMQ workers, only to compare them (same as
+//                                     `npm run start:docker-runner` or ALGORITHM_RUNNER=docker in .env).
 //
-// Stack (docker compose profile "full"): mongodb -> back-end -> front-end (nginx, proxies /api/).
+// Stack (docker compose profile "full"): mongodb + rabbitmq -> back-end -> front-end (nginx,
+// proxies /api/), plus ALGORITHM_WORKERS algorithm workers (1 by default) and DEMAND_WORKERS demand
+// prediction workers (Python, 1 by default) fed by RabbitMQ.
+// With --runner docker, docker-compose.docker-runner.yml mounts the Docker socket in the back-end
+// and leaves RabbitMQ and the workers out.
 // With --observability, also profile "observability": otel-lgtm (Grafana + OpenTelemetry).
-// The back-end runs the algorithm image (sensor-app_algorithm:latest) through the host Docker socket.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,13 +23,33 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const OPEN_BROWSER = !args.has('--no-open');
 const SKIP_FRONT_BUILD = args.has('--skip-front-build');
 const OTEL_JAVA_AGENT_OPTIONS = '-javaagent:/otel/opentelemetry-javaagent.jar';
 const WAIT_TIMEOUT_SECONDS = 300;
 const PROXY_CHECK_ATTEMPTS = 30;
 const PROXY_CHECK_DELAY_MS = 2000;
+const RUNNER_RABBITMQ = 'rabbitmq';
+const RUNNER_DOCKER = 'docker';
+const RUNNERS = [RUNNER_RABBITMQ, RUNNER_DOCKER];
+const RUNNER_OPTION = '--runner';
+const DOCKER_RUNNER_COMPOSE_FILES = ['-f', 'docker-compose.yml', '-f', 'docker-compose.docker-runner.yml'];
+const DEFAULT_WORKERS = '1';
+
+// Value of --runner <name> or --runner=<name>, if given.
+function runnerArgument() {
+  for (let index = 0; index < argv.length; index++) {
+    if (argv[index] === RUNNER_OPTION) {
+      return argv[index + 1];
+    }
+    if (argv[index].startsWith(`${RUNNER_OPTION}=`)) {
+      return argv[index].slice(RUNNER_OPTION.length + 1);
+    }
+  }
+  return undefined;
+}
 
 function loadDotEnv() {
   const envPath = resolve(root, '.env');
@@ -95,13 +121,26 @@ async function main() {
   const backendPort = process.env.BACKEND_PORT || '8080';
   const mongoPort = process.env.MONGO_PORT || '27018';
   const grafanaPort = process.env.GRAFANA_PORT || '3000';
+  const rabbitManagementPort = process.env.RABBITMQ_MANAGEMENT_PORT || '15672';
+  const rabbitUser = process.env.RABBITMQ_USERNAME || 'routewaste';
+  const runner = String(runnerArgument() ?? process.env.ALGORITHM_RUNNER ?? RUNNER_RABBITMQ).trim().toLowerCase();
+  if (!RUNNERS.includes(runner)) {
+    fail(`Unknown algorithm runner "${runner}". Use one of: ${RUNNERS.join(', ')}.`);
+  }
+  const dockerRunner = runner === RUNNER_DOCKER;
+  process.env.ALGORITHM_RUNNER = runner;
+  const workers = process.env.ALGORITHM_WORKERS || DEFAULT_WORKERS;
+  const demandWorkers = process.env.DEMAND_WORKERS || DEFAULT_WORKERS;
+  const composeFiles = dockerRunner ? DOCKER_RUNNER_COMPOSE_FILES : [];
   const observability = args.has('--observability')
     || String(process.env.OBSERVABILITY || '').trim().toLowerCase() === 'true';
   // The back-end only gets the OpenTelemetry agent when observability is requested.
   process.env.OTEL_JAVA_AGENT_OPTIONS = observability ? OTEL_JAVA_AGENT_OPTIONS : '';
-  const profiles = observability
-    ? ['--profile', 'full', '--profile', 'observability']
-    : ['--profile', 'full'];
+  const profiles = [
+    ...composeFiles,
+    '--profile', 'full',
+    ...(observability ? ['--profile', 'observability'] : []),
+  ];
   const frontendUrl = frontendPort === '80' ? 'http://localhost' : `http://localhost:${frontendPort}`;
 
   step('Checking Docker');
@@ -126,16 +165,26 @@ async function main() {
     fail('Algorithm image build failed.');
   }
 
+  if (dockerRunner) {
+    // Containers of a previous RabbitMQ run would keep running (and using memory) otherwise.
+    step('Docker runner: stopping RabbitMQ and the algorithm and demand workers if they are running');
+    run('docker', ['compose', '--profile', 'rabbitmq', 'stop', 'rabbitmq', 'algorithm-worker', 'demand-worker']);
+  }
+
+  const services = dockerRunner
+    ? 'MongoDB, back-end (Docker runner) and front-end'
+    : `MongoDB, RabbitMQ, ${workers} algorithm worker(s), ${demandWorkers} demand worker(s), back-end and front-end`;
   step(observability
-    ? 'Building and starting MongoDB, back-end, front-end and observability (Grafana)'
-    : 'Building and starting MongoDB, back-end and front-end (observability off)');
+    ? `Building and starting ${services} and observability (Grafana)`
+    : `Building and starting ${services} (observability off)`);
   const upOk = run('docker', [
     'compose', ...profiles, 'up', '-d', '--build',
     '--wait', '--wait-timeout', String(WAIT_TIMEOUT_SECONDS),
   ]);
   if (!upOk) {
     run('docker', ['compose', ...profiles, 'ps']);
-    run('docker', ['compose', ...profiles, 'logs', '--tail', '40', 'back-end']);
+    run('docker', ['compose', ...profiles, 'logs', '--tail', '40', 'back-end',
+      ...(dockerRunner ? [] : ['rabbitmq', 'algorithm-worker', 'demand-worker'])]);
     fail('The stack did not become healthy. See the status and logs above.');
   }
 
@@ -151,6 +200,11 @@ async function main() {
   API:          http://localhost:${backendPort}/api/v1/
   Swagger UI:   http://localhost:${backendPort}/swagger-ui.html
   MongoDB:      mongodb://localhost:${mongoPort}/db-application
+${dockerRunner
+    ? '  Algorithm:    Docker runner, one container per execution (npm start for the RabbitMQ workers)'
+    : `  Algorithm:    RabbitMQ runner, ${workers} worker(s)
+  Demand:       ${demandWorkers} demand prediction worker(s) (Python, population grid of Tenerife)
+  RabbitMQ UI:  http://localhost:${rabbitManagementPort}  (user ${rabbitUser})`}
 ${observability
     ? `  Grafana:      http://localhost:${grafanaPort}/d/routewaste-algorithm  (algorithm execution times)`
     : '  Observability: off (npm run start:observability to enable it)'}

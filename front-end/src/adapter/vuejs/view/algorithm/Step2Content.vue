@@ -35,16 +35,18 @@
           />
         </div>
 
-        <!-- Filter by Location -->
-        <div style="width: 180px;">
+        <!-- Filter by Name -->
+        <div style="width: 220px;">
           <v-text-field
-            v-model="selectedContainerLocationFilter"
-            :placeholder="t('container.list.filterByLocation')"
+            v-model="selectedContainerNameFilter"
+            :placeholder="t('container.list.filterByName')"
+            prepend-inner-icon="mdi-magnify"
             clearable
             density="compact"
             hide-details
             variant="outlined"
-            @update:model-value="onLocationFilterChange"
+            data-testid="step2-container-name-filter"
+            @update:model-value="onContainerNameFilterChange"
           />
         </div>
       </div>
@@ -159,7 +161,7 @@ const {
   step2ItemsPerPage,
   selectedWasteTypeFilter,
   selectedServiceZoneFilter,
-  selectedContainerLocationFilter,
+  selectedContainerNameFilter,
   containerLoading,
   totalContainers,
 
@@ -175,16 +177,11 @@ const {
   // Methods - Step 2
   onWasteTypeFilterChange,
   onServiceZoneFilterChange,
-  onContainerLocationFilterChange,
+  onContainerNameFilterChange,
   onStep2TableOptionsUpdate,
   isContainerSelected,
   toggleContainer,
 } = useAlgorithmExecution();
-
-// Handler wrapper for location filter (Step 2 version)
-const onLocationFilterChange = (newValue: string | null) => {
-  onContainerLocationFilterChange(newValue);
-};
 </script>
 
 <style scoped>

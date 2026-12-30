@@ -1,7 +1,10 @@
+import { DemandPredictionDetailMapper } from '@/adapter/http/mapper/demand-prediction-detail-mapper';
 import { InfrastructurePlanDetailMapper } from '@/adapter/http/mapper/infrastructure-plan-detail-mapper';
+import type { DemandPredictionJsonResponse } from '@/adapter/http/response/demand-prediction/demand-prediction-json-response';
 import type { InfrastructurePlanJsonResponse } from '@/adapter/http/response/infrastructure-plan/infrastructure-plan-json-response';
 import type { InfrastructurePlansResponse } from '@/adapter/http/response/infrastructure-plan/infrastructure-plans-response';
 import type { InfrastructurePlanRepository } from '@/application/repository/infrastructure-plan-repository';
+import type { GetDemandPredictionCommand, GetDemandPredictionResult } from '@/application/usecase/infrastructure-plan-management/get-demand-prediction/get-demand-prediction-use-case';
 import type { DeleteInfrastructurePlanCommand, DeleteInfrastructurePlanResult } from '@/application/usecase/infrastructure-plan-management/delete-infrastructure-plan/delete-infrastructure-plan-use-case';
 import type { GetInfrastructurePlanCommand, GetInfrastructurePlanResult } from '@/application/usecase/infrastructure-plan-management/get-infrastructure-plan/get-infrastructure-plan-use-case';
 import type { ListInfrastructurePlansCommand, ListInfrastructurePlansResult } from '@/application/usecase/infrastructure-plan-management/list-infrastructure-plans/list-infrastructure-plans-use-case';
@@ -11,6 +14,9 @@ import {
   Either,
   http,
 } from '@ull-tfg/ull-tfg-typescript';
+
+const HTTP_NOT_FOUND = 404;
+const DEMAND_PREDICTION_PATH = 'demand-prediction';
 
 /**
  * HTTP repository implementation for InfrastructurePlan entity.
@@ -137,6 +143,44 @@ export class InfrastructurePlanHttpRepository implements InfrastructurePlanRepos
               data.kind = 'ApiError';
               resolve(Either.left(data));
             });
+          }
+        })
+        .catch((error: any) => {
+          resolve(Either.left({ kind: 'UnexpectedError', message: error }));
+        });
+    });
+  }
+
+  /**
+   * Retrieve the daily demand prediction computed before the execution of a plan.
+   *
+   * @param command Data containing the id of the infrastructure plan.
+   * @returns Either a DataError or the prediction (null when the plan has none: HTTP 404).
+   */
+  public async getDemandPrediction(
+    command: GetDemandPredictionCommand
+  ): Promise<Either<DataError, GetDemandPredictionResult>> {
+    const url = `${this.API_URL}/${command.planId.toString()}/${DEMAND_PREDICTION_PATH}`;
+
+    return new Promise((resolve) => {
+      http
+        .get(url, this.headers)
+        .then(response => {
+          if (response.ok) {
+            response.json().then((data: DemandPredictionJsonResponse) => {
+              resolve(Either.right({ prediction: DemandPredictionDetailMapper.toReadModel(data) }));
+            });
+          } else if (response.status === HTTP_NOT_FOUND) {
+            resolve(Either.right({ prediction: null }));
+          } else {
+            response.json()
+              .then((data: ApiError) => {
+                data.kind = 'ApiError';
+                resolve(Either.left(data));
+              })
+              .catch((error: any) => {
+                resolve(Either.left({ kind: 'UnexpectedError', message: error }));
+              });
           }
         })
         .catch((error: any) => {

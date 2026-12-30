@@ -10,6 +10,7 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
 import java.time.LocalTime;
@@ -29,6 +30,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class CreatePendingInfrastructurePlanServiceTests {
 
+    private static final double MAX_DAILY_DISTANCE_KILOMETERS = 19.0;
+
     @Mock
     private InfrastructurePlanRepository infrastructurePlanRepository;
 
@@ -36,7 +39,7 @@ class CreatePendingInfrastructurePlanServiceTests {
      * Tests that a pending infrastructure plan is persisted with request metadata.
      */
     @Test
-    void createPendingPersistsRunningPlaceholderWithRequestMetadata() {
+    void createPendingPersistsQueuedPlaceholderWithRequestMetadata() {
         when(this.infrastructurePlanRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         CreatePendingInfrastructurePlanService service =
                 new CreatePendingInfrastructurePlanService(this.infrastructurePlanRepository);
@@ -48,16 +51,20 @@ class CreatePendingInfrastructurePlanServiceTests {
                 new AverageTransferTimeMinutes(10),
                 GreedyWeights.defaultWeights(),
                 new MaximumBudget(50_000.0),
-                new AlgorithmJsonPayload(requestJson));
+                new AlgorithmJsonPayload(requestJson),
+                new MaxDailyDistanceKilometers(MAX_DAILY_DISTANCE_KILOMETERS));
         assertNotNull(plan.getId());
-        assertEquals(InfrastructurePlanExecutionState.RUNNING, plan.getExecutionState());
-        assertTrue(plan.isExecutionRunning());
+        assertEquals(InfrastructurePlanExecutionState.QUEUED, plan.getExecutionState());
+        assertTrue(plan.isExecutionQueued());
+        assertTrue(plan.isExecutionInProgress());
         assertEquals(InfrastructurePlanValidityState.RUNNING, plan.getValidityState());
         assertEquals(new NumberOfDays(3), plan.getNumberOfDays().orElseThrow());
         assertEquals(new AveragePickupTimeMinutes(20), plan.getAveragePickupTimeMinutes().orElseThrow());
         assertEquals(new CollectionStartTime(LocalTime.of(8, 0)), plan.getCollectionStartTime().orElseThrow());
         assertEquals(new AverageTransferTimeMinutes(10), plan.getAverageTransferTimeMinutes().orElseThrow());
         assertEquals(GreedyWeights.defaultWeights(), plan.getGreedyWeights().orElseThrow());
+        assertEquals(new MaxDailyDistanceKilometers(MAX_DAILY_DISTANCE_KILOMETERS),
+                plan.getMaxDailyDistanceKilometers().orElseThrow());
         assertEquals(requestJson, plan.getExecutionRequestJson().orElseThrow());
         assertTrue(plan.getExecutedAt().isPresent());
         assertEquals(0, plan.getSelectedFacilities().size());
@@ -82,6 +89,7 @@ class CreatePendingInfrastructurePlanServiceTests {
                         new CollectionStartTime(LocalTime.of(8, 0)),
                         new AverageTransferTimeMinutes(10),
                         GreedyWeights.defaultWeights(),
+                        null,
                         null,
                         null));
     }

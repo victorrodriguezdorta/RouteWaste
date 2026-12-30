@@ -89,6 +89,7 @@ public class InfrastructurePlanResponseMapper {
         responseBody.collectionStartTime = plan.getCollectionStartTime().orElse(null);
         responseBody.averageTransferTimeMinutes = plan.getAverageTransferTimeMinutes().orElse(null);
         responseBody.greedyWeights = plan.getGreedyWeights().orElse(null);
+        responseBody.maxDailyDistanceKilometers = plan.getMaxDailyDistanceKilometers().orElse(null);
         responseBody.executedAt = plan.getExecutedAt().orElse(null);
         responseBody.validityState = plan.getValidityState();
         responseBody.executionState = plan.getExecutionState();

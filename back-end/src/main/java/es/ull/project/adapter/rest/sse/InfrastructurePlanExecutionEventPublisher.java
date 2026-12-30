@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -24,6 +25,7 @@ public class InfrastructurePlanExecutionEventPublisher implements Infrastructure
     private static final String EVENT_PLAN_UPDATED = "plan-updated";
     private static final String EVENT_CONNECTED = "connected";
     private static final String CONNECTED_PAYLOAD = "ok";
+    private static final String HEARTBEAT_COMMENT = "keep-alive";
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
     private final ObjectMapper objectMapper;
@@ -97,8 +99,25 @@ public class InfrastructurePlanExecutionEventPublisher implements Infrastructure
         for (SseEmitter emitter : this.emitters) {
             try {
                 emitter.send(SseEmitter.event().name(EVENT_PLAN_UPDATED).data(json));
-            } catch (IOException e) {
+            } catch (IOException | IllegalStateException e) {
                 logger.debug("Removing SSE emitter after send failure", e);
+                this.remove(emitter);
+            }
+        }
+    }
+
+    /**
+     * Sends a comment line to every open stream, every {@code sse.heartbeat-interval} (20 s by
+     * default). It keeps idle connections open through proxies and detects closed clients, whose
+     * emitters are removed when the write fails.
+     */
+    @Scheduled(fixedRateString = "${sse.heartbeat-interval:20s}", initialDelayString = "${sse.heartbeat-interval:20s}")
+    public void sendHeartbeat() {
+        for (SseEmitter emitter : this.emitters) {
+            try {
+                emitter.send(SseEmitter.event().comment(HEARTBEAT_COMMENT));
+            } catch (IOException | IllegalStateException e) {
+                logger.debug("Removing SSE emitter after heartbeat failure", e);
                 this.remove(emitter);
             }
         }

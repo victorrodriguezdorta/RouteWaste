@@ -1,0 +1,62 @@
+# GitHub action that tests the Python demand prediction worker and publishes its Docker image.
+# The Docker image is pushed on DockerHub when created.
+#
+# Requirements:
+# - Secrets. In order to execute the GitHub action the following secrets must be set in the project
+# (Settings / Secrets / Actions):
+#   - DOCKERHUB_USERNAME. Username of the user in DockerHub.
+#   - DOCKERHUB_PASSWORD. Password of the user in DockerHub.
+#
+
+name: Demand. Publish Docker image
+
+# Events that trigger the workflow
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - demand/**
+      - contract/**
+      - '!**.md'
+  workflow_dispatch:
+
+# Working directory
+defaults:
+  run:
+    working-directory: demand
+
+# Environment variables
+env:
+  PYTHON_VERSION: '3.12'
+  WORKING_DIRECTORY: demand
+  DOCKER_IMAGE_NAME: alu0101540153/sensor-app_demand
+
+jobs:
+  publish-docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      # Checkout of the repository
+      - name: Checkout
+        uses: actions/checkout@v4
+      # Python interpreter
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # Unit and contract tests (the contract tests read ../contract)
+      - name: Test
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pytest
+      # Build and publish Docker image in DockerHub
+      - name: Build and push Docker image
+        uses: mr-smithers-excellent/docker-build-push@v5
+        with:
+          image: ${{ env.DOCKER_IMAGE_NAME }}
+          tags: latest
+          registry: docker.io
+          directory: ${{ env.WORKING_DIRECTORY }}
+          dockerfile: ${{ env.WORKING_DIRECTORY }}/Dockerfile
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}

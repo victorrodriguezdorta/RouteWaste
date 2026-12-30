@@ -35,16 +35,18 @@
           />
         </div>
 
-        <!-- Filter by Location -->
-        <div style="width: 180px;">
+        <!-- Filter by Name -->
+        <div style="width: 220px;">
           <v-text-field
-            v-model="selectedLocationFilter"
-            :placeholder="t('facility.list.filterByLocation')"
+            v-model="selectedFacilityNameFilter"
+            :placeholder="t('facility.list.filterByName')"
+            prepend-inner-icon="mdi-magnify"
             clearable
             density="compact"
             hide-details
             variant="outlined"
-            @update:model-value="onLocationFilterChange"
+            data-testid="step1-facility-name-filter"
+            @update:model-value="onNameFilterChange"
           />
         </div>
       </div>
@@ -260,7 +262,7 @@ const {
   itemsPerPage,
   selectedFacilityTypeFilter,
   selectedFacilityStatusFilter,
-  selectedLocationFilter,
+  selectedFacilityNameFilter,
   vehicleTablePage,
   vehicleItemsPerPage,
   selectedVehicleTypeFilterDialog,
@@ -288,7 +290,7 @@ const {
   // Methods
   onFacilityTypeFilterChange,
   onFacilityStatusFilterChange,
-  onLocationFilterChange,
+  onNameFilterChange,
   onTableOptionsUpdate,
   isFacilitySelected,
   toggleFacility,

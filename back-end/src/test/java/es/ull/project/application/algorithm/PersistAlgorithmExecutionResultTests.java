@@ -180,7 +180,7 @@ class PersistAlgorithmExecutionResultTests {
                 new AverageTransferTimeMinutes(10),
                 GreedyWeights.defaultWeights(),
                 new MaximumBudget(1_000_000.0),
-                new AlgorithmJsonPayload(REQUEST_SNAPSHOT));
+                new AlgorithmJsonPayload(REQUEST_SNAPSHOT), null);
         UUID pendingId = pending.getId();
         InfrastructurePlan completed = persistService.complete(
                 pendingId,
@@ -219,7 +219,7 @@ class PersistAlgorithmExecutionResultTests {
                 new AverageTransferTimeMinutes(10),
                 GreedyWeights.defaultWeights(),
                 new MaximumBudget(1000.0),
-                null);
+                null, null);
         InfrastructurePlan failed = persistService.markExecutionFailed(
                 pending.getId(),
                 new InfrastructurePlanFailureReason(FAILURE_REASON_VALUE));
@@ -262,7 +262,7 @@ class PersistAlgorithmExecutionResultTests {
                         new AverageTransferTimeMinutes(10),
                         GreedyWeights.defaultWeights(),
                         new MaximumBudget(1_000_000.0),
-                        new AlgorithmJsonPayload(REQUEST_SNAPSHOT));
+                        new AlgorithmJsonPayload(REQUEST_SNAPSHOT), null);
         InfrastructurePlan completed = persistService.complete(
                 pending.getId(),
                 new AlgorithmJsonPayload(sampleAlgorithmJson()),

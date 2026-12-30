@@ -31,6 +31,25 @@ spring:
       uri: mongodb://localhost:27017/db-application # URI of MongoDB
       database: db-application # Database name
 
+  # RabbitMQ (algorithm runner "rabbitmq"). Locally: `docker compose --profile rabbitmq up -d`
+  # starts the broker on localhost:5672 and two algorithm workers. In Docker the host and
+  # credentials come from SPRING_RABBITMQ_* (docker-compose.yml).
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: routewaste
+    password: routewaste
+    connection-timeout: 5s
+    # Wait for the broker to confirm each request before answering 202 (see RabbitMqAlgorithmExecutionDispatcher).
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # One result at a time keeps the events of a plan in order (started -> completed).
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 5
+        default-requeue-rejected: true
+
 # Enable detailed logging for debugging
 logging:
   level:
@@ -38,7 +57,26 @@ logging:
     es.ull.project: DEBUG
 
 algorithm:
+  # Who solves the executions:
+  #   rabbitmq (default): long-lived algorithm workers fed by RabbitMQ queues.
+  #   docker: one algorithm container per execution (only to compare; `npm start -- --runner docker`).
+  # Environment variable: ALGORITHM_RUNNER.
+  runner: rabbitmq
+  execution:
+    # Executions still QUEUED/RUNNING after this time are marked as FAILED by the watchdog.
+    timeout: 15m
+    watchdog-interval: 60s
+  rabbitmq:
+    confirm-timeout-ms: 10000
   docker:
     project-directory: ..
     compose-file: docker-compose.yml
     service-name: algorithm
+    # Containers run at the same time (same as the former @Async pool) and executions waiting for one.
+    max-concurrency: 8
+    queue-capacity: 100
+    timeout: 10m
+
+# Server-sent events: comment line sent to every open stream to keep it alive.
+sse:
+  heartbeat-interval: 20s

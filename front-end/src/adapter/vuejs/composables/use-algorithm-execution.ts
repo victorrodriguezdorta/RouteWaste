@@ -1,4 +1,5 @@
 import { useAlgorithmStore } from '@/adapter/vuejs/stores/algorithm-store';
+import { isMaxDailyDistanceValid } from '@/adapter/vuejs/utils/max-daily-distance';
 import { useContainerStore } from '@/adapter/vuejs/stores/container-store';
 import { useFacilityStore } from '@/adapter/vuejs/stores/facility-store';
 import { useVehicleStore } from '@/adapter/vuejs/stores/vehicle-store';
@@ -33,7 +34,7 @@ export function useAlgorithmExecution() {
   const currentSortOrder = ref<'asc' | 'desc'>('asc');
   const selectedFacilityTypeFilter = ref<string | undefined>(undefined);
   const selectedFacilityStatusFilter = ref<string | undefined>(undefined);
-  const selectedLocationFilter = ref<string | undefined>(undefined);
+  const selectedFacilityNameFilter = ref<string | undefined>(undefined);
   const selectedFacilityForVehiclesId = ref<string | null>(null);
 
   // Vehicle selection state
@@ -254,11 +255,11 @@ export function useAlgorithmExecution() {
     sortOrder?: 'asc' | 'desc',
     facilityType?: string,
     status?: string,
-    location?: string
+    name?: string
   ) => {
     currentSortBy.value = sortBy;
     currentSortOrder.value = sortOrder ?? 'asc';
-    await facilityStore.getFacilities(page, size, sortBy, sortOrder, facilityType, status, location);
+    await facilityStore.getFacilities(page, size, sortBy, sortOrder, facilityType, status, undefined, name);
   };
 
   /**
@@ -278,7 +279,7 @@ export function useAlgorithmExecution() {
    */
   const onFacilityTypeFilterChange = async (newType: string | null) => {
     const facilityType = newType ?? undefined;
-    await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, facilityType, selectedFacilityStatusFilter.value, selectedLocationFilter.value);
+    await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, facilityType, selectedFacilityStatusFilter.value, selectedFacilityNameFilter.value);
     tablePage.value = currentPage.value + 1;
   };
 
@@ -287,21 +288,21 @@ export function useAlgorithmExecution() {
    */
   const onFacilityStatusFilterChange = async (newStatus: string | null) => {
     const status = newStatus ?? undefined;
-    await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, selectedFacilityTypeFilter.value, status, selectedLocationFilter.value);
+    await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, selectedFacilityTypeFilter.value, status, selectedFacilityNameFilter.value);
     tablePage.value = currentPage.value + 1;
   };
 
   /**
-   * Handle location filter change - used for both Step 1 and Step 2
+   * Handle name filter change - used for both Step 1 and Step 2
    */
-  const onLocationFilterChange = async (newLocation: string | null) => {
-    const location = newLocation ?? undefined;
+  const onNameFilterChange = async (newName: string | null) => {
+    const name = newName ?? undefined;
     // Determine which step and apply filter accordingly
     if (currentStep.value === 1) {
-      await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, selectedFacilityTypeFilter.value, selectedFacilityStatusFilter.value, location);
+      await loadFacilities(0, itemsPerPage.value, currentSortBy.value, currentSortOrder.value, selectedFacilityTypeFilter.value, selectedFacilityStatusFilter.value, name);
       tablePage.value = currentPage.value + 1;
     } else if (currentStep.value === 2) {
-      await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, location);
+      await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, name);
       step2TablePage.value = containerCurrentPage.value + 1;
     }
   };
@@ -319,7 +320,7 @@ export function useAlgorithmExecution() {
     const newSortBy = options.sortBy[0]?.key;
     const newSortOrder = options.sortBy[0]?.order ?? 'asc';
 
-    await loadFacilities(requestedPage, requestedSize, newSortBy, newSortOrder, selectedFacilityTypeFilter.value, selectedFacilityStatusFilter.value, selectedLocationFilter.value);
+    await loadFacilities(requestedPage, requestedSize, newSortBy, newSortOrder, selectedFacilityTypeFilter.value, selectedFacilityStatusFilter.value, selectedFacilityNameFilter.value);
     tablePage.value = currentPage.value + 1;
     itemsPerPage.value = rowsPerPage.value;
   };
@@ -564,7 +565,7 @@ export function useAlgorithmExecution() {
   const step2CurrentSortOrder = ref<'asc' | 'desc'>('asc');
   const selectedWasteTypeFilter = ref<string | undefined>(undefined);
   const selectedServiceZoneFilter = ref<string | undefined>(undefined);
-  const selectedContainerLocationFilter = ref<string | undefined>(undefined);
+  const selectedContainerNameFilter = ref<string | undefined>(undefined);
 
   const totalContainers = computed(() => step2TotalContainers.value);
 
@@ -703,6 +704,19 @@ export function useAlgorithmExecution() {
     }
   });
 
+  const maxDailyDistanceKilometersRef = computed({
+    get: () => algorithmStore.extraData.maxDailyDistanceKilometers,
+    set: (value: number) => {
+      algorithmStore.setMaxDailyDistanceKilometers(value);
+    }
+  });
+
+  /**
+   * The daily distance limit is valid when it is greater than 0 and at most 1000 km
+   */
+  const isMaxDailyDistanceKilometersValid = computed(() =>
+    isMaxDailyDistanceValid(algorithmStore.extraData.maxDailyDistanceKilometers));
+
   const distanceWeightRef = computed({
     get: () => algorithmStore.extraData.distanceWeight,
     set: (value: number) => {
@@ -748,7 +762,8 @@ export function useAlgorithmExecution() {
            algorithmStore.extraData.averagePickupTimeMinutes > 0 &&
            isCollectionStartTimeValid.value &&
            algorithmStore.extraData.averageTransferTimeMinutes >= 0 &&
-           areGreedyWeightsValid.value;
+           areGreedyWeightsValid.value &&
+           isMaxDailyDistanceKilometersValid.value;
   });
 
   /**
@@ -768,11 +783,11 @@ export function useAlgorithmExecution() {
     sortOrder?: 'asc' | 'desc',
     wasteType?: string,
     serviceZone?: string,
-    location?: string
+    name?: string
   ) => {
     step2CurrentSortBy.value = sortBy;
     step2CurrentSortOrder.value = sortOrder ?? 'asc';
-    await containerStore.getContainers(page, size, sortBy, sortOrder, wasteType, serviceZone, location);
+    await containerStore.getContainers(page, size, sortBy, sortOrder, wasteType, serviceZone, undefined, name);
   };
 
   /**
@@ -789,7 +804,7 @@ export function useAlgorithmExecution() {
    */
   const onWasteTypeFilterChange = async (newType: string | null) => {
     const wasteType = newType ?? undefined;
-    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, wasteType, selectedServiceZoneFilter.value, selectedContainerLocationFilter.value);
+    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, wasteType, selectedServiceZoneFilter.value, selectedContainerNameFilter.value);
     step2TablePage.value = containerCurrentPage.value + 1;
   };
 
@@ -798,16 +813,16 @@ export function useAlgorithmExecution() {
    */
   const onServiceZoneFilterChange = async (newZone: string | null) => {
     const serviceZone = newZone ?? undefined;
-    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, serviceZone, selectedContainerLocationFilter.value);
+    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, serviceZone, selectedContainerNameFilter.value);
     step2TablePage.value = containerCurrentPage.value + 1;
   };
 
   /**
-   * Handle container location filter change
+   * Handle container name filter change
    */
-  const onContainerLocationFilterChange = async (newLocation: string | null) => {
-    const location = newLocation ?? undefined;
-    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, location);
+  const onContainerNameFilterChange = async (newName: string | null) => {
+    const name = newName ?? undefined;
+    await loadContainers(0, step2ItemsPerPage.value, step2CurrentSortBy.value, step2CurrentSortOrder.value, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, name);
     step2TablePage.value = containerCurrentPage.value + 1;
   };
 
@@ -824,7 +839,7 @@ export function useAlgorithmExecution() {
     const newSortBy = options.sortBy[0]?.key;
     const newSortOrder = options.sortBy[0]?.order ?? 'asc';
 
-    await loadContainers(requestedPage, requestedSize, newSortBy, newSortOrder, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, selectedContainerLocationFilter.value);
+    await loadContainers(requestedPage, requestedSize, newSortBy, newSortOrder, selectedWasteTypeFilter.value, selectedServiceZoneFilter.value, selectedContainerNameFilter.value);
     step2TablePage.value = containerCurrentPage.value + 1;
     step2ItemsPerPage.value = containerRowsPerPage.value;
   };
@@ -885,7 +900,7 @@ export function useAlgorithmExecution() {
     currentSortOrder,
     selectedFacilityTypeFilter,
     selectedFacilityStatusFilter,
-    selectedLocationFilter,
+    selectedFacilityNameFilter,
     selectedFacilityForVehiclesId,
     vehicleTablePage,
     vehicleItemsPerPage,
@@ -924,7 +939,7 @@ export function useAlgorithmExecution() {
     initializeData,
     onFacilityTypeFilterChange,
     onFacilityStatusFilterChange,
-    onLocationFilterChange,
+    onNameFilterChange,
     onTableOptionsUpdate,
     isFacilitySelected,
     isVehicleSelected,
@@ -949,7 +964,7 @@ export function useAlgorithmExecution() {
     step2ItemsPerPage,
     selectedWasteTypeFilter,
     selectedServiceZoneFilter,
-    selectedContainerLocationFilter,
+    selectedContainerNameFilter,
     containerLoading,
     totalContainers,
     
@@ -967,10 +982,12 @@ export function useAlgorithmExecution() {
     maxBudgetAmountRef,
     collectionStartTimeRef,
     averageTransferTimeMinutesRef,
+    maxDailyDistanceKilometersRef,
     distanceWeightRef,
     fillWeightRef,
     isCollectionStartTimeValid,
     areGreedyWeightsValid,
+    isMaxDailyDistanceKilometersValid,
     isStep3Valid,
     
     // Methods - Step 2
@@ -978,7 +995,7 @@ export function useAlgorithmExecution() {
     initializeContainers,
     onWasteTypeFilterChange,
     onServiceZoneFilterChange,
-    onContainerLocationFilterChange,
+    onContainerNameFilterChange,
     onStep2TableOptionsUpdate,
     isContainerSelected,
     areAllVisibleContainersSelected,

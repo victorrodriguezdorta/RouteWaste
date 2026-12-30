@@ -50,11 +50,25 @@ export class AlgorithmExecutionRequestJson {
   fillWeight: number;
 
   /**
+   * Maximum distance in kilometres every truck may drive per day (straight-line, return included)
+   */
+  maxDailyDistanceKilometers: number;
+
+  /**
    * Optional maximum budget to send to backend
    */
   maxBudget?: {
     amount: number;
     currency: string;
+  };
+
+  /**
+   * Optional daily demand prediction from the population heatmap
+   */
+  demandPrediction?: {
+    radiusMeters: number;
+    cellSubdivisions: number;
+    litersPerInhabitantPerDay: number;
   };
 
   constructor(
@@ -66,7 +80,9 @@ export class AlgorithmExecutionRequestJson {
     averageTransferTimeMinutes: number,
     distanceWeight: number,
     fillWeight: number,
-    maxBudget?: { amount: number; currency: string }
+    maxDailyDistanceKilometers: number,
+    maxBudget?: { amount: number; currency: string },
+    demandPrediction?: { radiusMeters: number; cellSubdivisions: number; litersPerInhabitantPerDay: number }
   ) {
     this.facilitiesWithVehicles = facilitiesWithVehicles;
     this.selectedContainerIds = selectedContainerIds;
@@ -76,7 +92,9 @@ export class AlgorithmExecutionRequestJson {
     this.averageTransferTimeMinutes = averageTransferTimeMinutes;
     this.distanceWeight = distanceWeight;
     this.fillWeight = fillWeight;
+    this.maxDailyDistanceKilometers = maxDailyDistanceKilometers;
     this.maxBudget = maxBudget;
+    this.demandPrediction = demandPrediction;
   }
 
   /**
@@ -96,6 +114,13 @@ export class AlgorithmExecutionRequestJson {
     const selectedContainerIds = data.selectedContainerIds.map((id) => id.toString());
 
     const maxBudget = data.maxBudget ? { amount: data.maxBudget.amount, currency: data.maxBudget.currency } : undefined;
+    const demandPrediction = data.demandPrediction
+      ? {
+          radiusMeters: data.demandPrediction.radiusMeters,
+          cellSubdivisions: data.demandPrediction.cellSubdivisions,
+          litersPerInhabitantPerDay: data.demandPrediction.litersPerInhabitantPerDay,
+        }
+      : undefined;
 
     return new AlgorithmExecutionRequestJson(
       facilitiesWithVehicles,
@@ -106,7 +131,9 @@ export class AlgorithmExecutionRequestJson {
       data.averageTransferTimeMinutes,
       data.greedyWeights.distanceWeight,
       data.greedyWeights.fillWeight,
-      maxBudget
+      data.maxDailyDistanceKilometers,
+      maxBudget,
+      demandPrediction
     );
   }
 }

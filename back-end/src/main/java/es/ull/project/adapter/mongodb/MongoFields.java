@@ -110,6 +110,7 @@ public class MongoFields {
     public static final String COLLECTION_START_TIME = "collectionStartTime";
     public static final String AVERAGE_TRANSFER_TIME_MINUTES = "averageTransferTimeMinutes";
     public static final String GREEDY_WEIGHTS = "greedyWeights";
+    public static final String MAX_DAILY_DISTANCE_KILOMETERS = "maxDailyDistanceKilometers";
     public static final String GREEDY_WEIGHTS_DISTANCE = "distanceWeight";
     public static final String GREEDY_WEIGHTS_FILL = "fillWeight";
     public static final String EXECUTED_AT = "executedAt";

@@ -39,6 +39,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-mongodb</artifactId>
 		</dependency>
+		<!-- RabbitMQ: algorithm requests/results queues (runner "rabbitmq") -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-amqp</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>es.ull</groupId>
 			<artifactId>ull-tfg-utils</artifactId>
@@ -59,6 +64,15 @@
 		<dependency>
 			<groupId>io.opentelemetry</groupId>
 			<artifactId>opentelemetry-sdk-testing</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Contract tests: JSON Schema validation of the algorithm messages (contract/).
+		     jackson-dataformat-yaml (to read asyncapi.yaml) already comes at runtime from springdoc:
+		     do not declare it with scope test, that would remove it from the application jar. -->
+		<dependency>
+			<groupId>com.networknt</groupId>
+			<artifactId>json-schema-validator</artifactId>
+			<version>1.5.6</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

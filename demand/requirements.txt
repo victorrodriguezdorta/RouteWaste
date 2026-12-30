@@ -1,0 +1,5 @@
+# Runtime dependencies of the demand worker (versions tested; pyproject.toml has the ranges).
+numpy==2.6.0
+scipy==1.18.1
+shapely==2.2.0
+pika==1.5.2

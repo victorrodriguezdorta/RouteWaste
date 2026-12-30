@@ -1,5 +1,8 @@
 import { FacilityStatus } from '@/domain/enumerate/facility-status';
-import type { InfrastructurePlanExecutionState } from '@/domain/enumerate/infrastructure-plan-execution-state';
+import {
+  type InfrastructurePlanExecutionState,
+  isInfrastructurePlanExecutionInProgress,
+} from '@/domain/enumerate/infrastructure-plan-execution-state';
 import type { InfrastructurePlanValidityState } from '@/domain/enumerate/infrastructure-plan-validity-state';
 import type { InfrastructurePlanContainerDailyStateDetail } from '@/domain/read-model/infrastructure-plan-detail/details/infrastructure-plan-container-daily-state-detail';
 import type { InfrastructurePlanDailyPlanDetail } from '@/domain/read-model/infrastructure-plan-detail/details/infrastructure-plan-daily-plan-detail';
@@ -28,13 +31,14 @@ export class InfrastructurePlanDetail {
     public readonly collectionStartTime: string | null = null,
     public readonly averageTransferTimeMinutes: number | null = null,
     public readonly greedyWeights: InfrastructurePlanGreedyWeights | null = null,
+    public readonly maxDailyDistanceKilometers: number | null = null,
   ) {}
 
   /**
-   * @returns Whether the algorithm is still running for this plan
+   * @returns Whether the algorithm has not finished yet for this plan (queued or running)
    */
-  isExecutionRunning(): boolean {
-    return this.executionState === 'RUNNING';
+  isExecutionInProgress(): boolean {
+    return isInfrastructurePlanExecutionInProgress(this.executionState);
   }
 
   /**

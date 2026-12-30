@@ -13,3 +13,7 @@ logging:
   level:
     org.springframework.web: INFO
     es.ull.project: INFO
+
+# The api-test stack has no RabbitMQ: keep the Docker runner (the REST tests do not run the algorithm).
+algorithm:
+  runner: docker

@@ -219,6 +219,28 @@ class InfrastructurePlanTests {
     }
 
     /**
+     * Tests the queued state: in progress, but not running yet.
+     */
+    @Test
+    void queuedExecutionIsInProgress() {
+        InfrastructurePlan plan = new InfrastructurePlan(
+                randomPeriod(), randomServicePolicies(), randomMaxBudget(), null, null, null,
+                InfrastructurePlanValidityState.VALID, InfrastructurePlanExecutionState.COMPLETED);
+        assertFalse(plan.isExecutionInProgress());
+        plan.markExecutionQueued();
+        assertEquals(InfrastructurePlanExecutionState.QUEUED, plan.getExecutionState());
+        assertEquals(InfrastructurePlanValidityState.RUNNING, plan.getValidityState());
+        assertTrue(plan.isExecutionQueued());
+        assertFalse(plan.isExecutionRunning());
+        assertTrue(plan.isExecutionInProgress());
+        plan.markExecutionRunning();
+        assertFalse(plan.isExecutionQueued());
+        assertTrue(plan.isExecutionInProgress());
+        plan.markExecutionCompleted();
+        assertFalse(plan.isExecutionInProgress());
+    }
+
+    /**
      * Tests infrastructure plan execution state transitions.
      */
     @Test

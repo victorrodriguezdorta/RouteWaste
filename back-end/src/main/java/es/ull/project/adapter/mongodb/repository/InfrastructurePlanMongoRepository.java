@@ -4,7 +4,9 @@ import es.ull.project.adapter.mongodb.MongoFields;
 import es.ull.project.adapter.mongodb.mapper.InfrastructurePlanListDocumentMapper;
 import es.ull.project.application.repository.InfrastructurePlanRepository;
 import es.ull.project.domain.entity.InfrastructurePlan;
+import es.ull.project.domain.enumerate.InfrastructurePlanExecutionState;
 import es.ull.project.domain.enumerate.InfrastructurePlanValidityState;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +89,25 @@ public class InfrastructurePlanMongoRepository implements InfrastructurePlanRepo
                 .toList();
         long total = this.mongoTemplate.count(new Query(), COLLECTION_NAME);
         return new PageImpl<>(infrastructurePlans, pageable, total);
+    }
+
+    /**
+     * Finds plans whose execution is in one of the given states, with list-summary fields only.
+     *
+     * @param states execution states to match
+     * @return matching plans (summary fields only)
+     */
+    @Override
+    public List<InfrastructurePlan> findByExecutionStates(Collection<InfrastructurePlanExecutionState> states) {
+        if (states == null || states.isEmpty()) {
+            return List.of();
+        }
+        List<String> stateNames = states.stream().map(InfrastructurePlanExecutionState::name).toList();
+        Query query = listSummaryProjectionQuery();
+        query.addCriteria(Criteria.where(MongoFields.EXECUTION_STATE).in(stateNames));
+        return this.mongoTemplate.find(query, Document.class, COLLECTION_NAME).stream()
+                .map(InfrastructurePlanListDocumentMapper::toInfrastructurePlan)
+                .toList();
     }
 
     /**

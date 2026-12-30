@@ -4,8 +4,10 @@ import es.ull.project.domain.valueobject.algorithm.AveragePickupTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.AverageTransferTimeMinutes;
 import es.ull.project.domain.valueobject.algorithm.CollectionStartTime;
 import es.ull.project.domain.valueobject.algorithm.GreedyWeights;
+import es.ull.project.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import es.ull.project.domain.valueobject.algorithm.NumberOfDays;
 import es.ull.project.domain.valueobject.cost.MaximumBudget;
+import es.ull.project.domain.valueobject.demand.DemandPredictionParameters;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,7 +55,19 @@ public class AlgorithmExecutionRequestBody {
     public GreedyWeights greedyWeights;
 
     /**
+     * Optional maximum distance, in kilometres, that each vehicle may drive per day
+     * (the controller applies a default when absent).
+     */
+    public MaxDailyDistanceKilometers maxDailyDistanceKilometers;
+
+    /**
      * Optional maximum budget to be provided to the algorithm.
      */
     public MaximumBudget maxBudget;
+
+    /**
+     * Optional prediction of the daily demand of the selected containers from the population grid,
+     * applied to the containers before running the algorithm (null keeps their current demand).
+     */
+    public DemandPredictionParameters demandPrediction;
 }

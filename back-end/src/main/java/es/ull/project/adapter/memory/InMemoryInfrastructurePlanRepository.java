@@ -3,8 +3,10 @@ package es.ull.project.adapter.memory;
 import es.ull.project.application.repository.InfrastructurePlanRepository;
 import es.ull.project.domain.InfrastructurePlanAggregateReferences;
 import es.ull.project.domain.entity.InfrastructurePlan;
+import es.ull.project.domain.enumerate.InfrastructurePlanExecutionState;
 import es.ull.project.domain.enumerate.InfrastructurePlanValidityState;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -221,5 +223,21 @@ public class InMemoryInfrastructurePlanRepository implements InfrastructurePlanR
             }
         }
         return matches;
+    }
+
+    /**
+     * Finds plans whose execution is in one of the given states.
+     *
+     * @param states execution states to match
+     * @return matching plans
+     */
+    @Override
+    public List<InfrastructurePlan> findByExecutionStates(Collection<InfrastructurePlanExecutionState> states) {
+        if (states == null || states.isEmpty()) {
+            return List.of();
+        }
+        return this.store.values().stream()
+                .filter(plan -> states.contains(plan.getExecutionState()))
+                .toList();
     }
 }

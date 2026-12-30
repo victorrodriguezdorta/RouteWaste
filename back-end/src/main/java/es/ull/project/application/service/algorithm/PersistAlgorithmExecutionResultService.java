@@ -104,7 +104,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	private static final String ERR_VEHICLE_NODE_REQUIRED = "Vehicle node is required";
 	private static final String ERR_VEHICLE_INVALID_FORMAT = "Vehicle must be either a UUID string or an object with 'id' field";
 	private static final String ERR_PLAN_NOT_FOUND = "Infrastructure plan not found: ";
-	private static final String ERR_PLAN_NOT_RUNNING = "Infrastructure plan is not in RUNNING state: ";
+	private static final String ERR_PLAN_NOT_RUNNING = "Infrastructure plan execution is not in progress: ";
 	private static final String ERR_CONTAINER_NOT_FOUND = "Container not found: ";
 	private static final String LOG_UNPARSEABLE_REFERENCE = "Ignoring unparseable entity reference while prefetching: {}";
 
@@ -175,7 +175,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 	}
 
 	/**
-	 * Completes a placeholder plan created in {@code RUNNING} state with algorithm output.
+	 * Completes a placeholder plan still in progress ({@code QUEUED} or {@code RUNNING}) with algorithm output.
 	 *
 	 * @param planId                     identifier of the pending infrastructure plan
 	 * @param algorithmResponse          JSON returned by the algorithm runner
@@ -202,7 +202,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 		}
 		InfrastructurePlan pendingPlan = this.infrastructurePlanRepository.findById(planId)
 				.orElseThrow(() -> new NoSuchElementException(ERR_PLAN_NOT_FOUND + planId));
-		if (!pendingPlan.isExecutionRunning()) {
+		if (!pendingPlan.isExecutionInProgress()) {
 			throw new IllegalStateException(ERR_PLAN_NOT_RUNNING + planId);
 		}
 		String jsonStr = algorithmResponse.getJson();
@@ -233,7 +233,7 @@ public class PersistAlgorithmExecutionResultService implements PersistAlgorithmE
 		}
 		InfrastructurePlan plan = this.infrastructurePlanRepository.findById(planId)
 				.orElseThrow(() -> new NoSuchElementException(ERR_PLAN_NOT_FOUND + planId));
-		if (!plan.isExecutionRunning()) {
+		if (!plan.isExecutionInProgress()) {
 			throw new IllegalStateException(ERR_PLAN_NOT_RUNNING + planId);
 		}
 		String failureReasonText = failureReason != null ? failureReason.getValue() : null;

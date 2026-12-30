@@ -211,7 +211,7 @@
     {
       "type": "stat",
       "title": "Duración media",
-      "description": "Tiempo medio total de un job (resolver entidades → persistir), solo completadas.",
+      "description": "Tiempo medio total de una ejecución, desde que se acepta la petición hasta que se guarda el resultado (incluye la espera en cola), solo completadas.",
       "id": 4,
       "datasource": {
         "type": "prometheus",
@@ -370,7 +370,7 @@
     {
       "type": "stat",
       "title": "Overhead de lanzamiento medio",
-      "description": "run-algorithm − (read-input + parse + solve + serialize del algoritmo): creación y parada del contenedor, arranque de la JVM y transferencia stdin/stdout. Es lo que un worker siempre arrancado (p. ej. vía RabbitMQ) debería eliminar.",
+      "description": "run-algorithm − (read-input + parse + solve + serialize del algoritmo). Runner Docker: creación y parada del contenedor, arranque de la JVM y transferencia stdin/stdout. Runner rabbitmq: casi 0, porque el worker ya tiene la JVM arrancada.",
       "id": 7,
       "datasource": {
         "type": "prometheus",
@@ -436,7 +436,7 @@
     {
       "type": "bargauge",
       "title": "Duración media por fase",
-      "description": "Fases del back-end (resolve-entities, serialize-payload, run-algorithm, persist-result) y fases reportadas por el proceso del algoritmo (algorithm-*). run-algorithm incluye todas las algorithm-* más el overhead de Docker.",
+      "description": "Fases de la ejecución (resolve-entities, serialize-payload, create-plan, queue-wait, run-algorithm, deliver-result, persist-result) y fases reportadas por el proceso del algoritmo (algorithm-*). run-algorithm incluye todas las algorithm-* más el overhead de lanzamiento; queue-wait es la espera hasta que un worker (o un hilo del pool Docker) queda libre.",
       "id": 9,
       "datasource": {
         "type": "prometheus",
@@ -490,7 +490,7 @@
     {
       "type": "bargauge",
       "title": "Duración media por runner",
-      "description": "Compara implementaciones del AlgorithmRunner: docker-image (stack Docker), docker-compose (local, reconstruye la imagen en cada ejecución) y, en el futuro, la basada en RabbitMQ.",
+      "description": "Compara runners: rabbitmq (workers siempre arrancados, por defecto), docker-image (un contenedor por ejecución, npm run start:docker-runner) y docker-compose (back-end local con el runner Docker).",
       "id": 10,
       "datasource": {
         "type": "prometheus",
@@ -884,6 +884,194 @@
         },
         "overrides": []
       }
+    },
+    {
+      "type": "row",
+      "title": "Worker del algoritmo (RabbitMQ)",
+      "id": 22,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Peticiones del worker por resultado",
+      "description": "Peticiones que han resuelto los workers en el rango, por resultado: completed, failed (el algoritmo lanzó un error), timed_out (superó ALGORITHM_WORKER_SOLVE_TIMEOUT_SECONDS) y rejected (versión de contrato no soportada). Métrica routewaste.worker.executions (WorkerTelemetry).",
+      "id": 23,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (routewaste_worker_outcome) (round(increase(routewaste_worker_executions_total[$__range])))",
+          "legendFormat": "{{routewaste_worker_outcome}}",
+          "instant": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "continuous-GrYlRd"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Cálculo medio en el worker",
+      "description": "Tiempo medio que el worker pasa resolviendo una petición completada (span algorithm.solve, métrica routewaste.worker.solve.duration). Incluye el cálculo y la espera del límite de tiempo; no incluye la cola.",
+      "id": 24,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(routewaste_worker_solve_duration_seconds_sum{routewaste_worker_outcome=\"completed\"}[$__range])) / sum(increase(routewaste_worker_solve_duration_seconds_count{routewaste_worker_outcome=\"completed\"}[$__range]))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Memoria heap de los workers",
+      "id": 25,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 60
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (service_instance_id) (jvm_memory_used_bytes{service_name=\"routewaste-algorithm-worker\",jvm_memory_type=\"heap\"})",
+          "refId": "A",
+          "legendFormat": "{{service_instance_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 20
+          }
+        },
+        "overrides": []
+      },
+      "description": "Heap usado por cada worker (métricas JVM del agente de OpenTelemetry). El límite del contenedor es ALGORITHM_WORKER_MEMORY (512 MiB) y el heap máximo el 75 %."
+    },
+    {
+      "type": "logs",
+      "title": "Logs de los workers",
+      "id": 26,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 68
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"routewaste-algorithm-worker\"}"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "description": "Logs de los workers exportados por el agente (logback). Cada línea lleva planId y worker en el MDC y el trace_id de la ejecución."
     }
   ]
 }

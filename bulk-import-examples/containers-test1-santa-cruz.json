@@ -1,0 +1,654 @@
+{
+  "containers": [
+    {
+      "name": "Test1-01 Valleseco (Orgánico)",
+      "location": {
+        "latitude": 28.485462,
+        "longitude": -16.237906,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-01"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 330,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-02 Valleseco (Papel y cartón)",
+      "location": {
+        "latitude": 28.482706,
+        "longitude": -16.245348,
+        "postalAddress": "Valleseco, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-02"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 280,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-03 El Toscal (Envases)",
+      "location": {
+        "latitude": 28.478724,
+        "longitude": -16.244512,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-03"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 710,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-04 Ifara (Resto)",
+      "location": {
+        "latitude": 28.475845,
+        "longitude": -16.260351,
+        "postalAddress": "Ifara, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-04"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1320,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-05 El Toscal (Resto)",
+      "location": {
+        "latitude": 28.47575,
+        "longitude": -16.246757,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-05"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 530,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-06 El Toscal (Envases)",
+      "location": {
+        "latitude": 28.47575,
+        "longitude": -16.246742,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-06"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 590,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-07 El Toscal (Papel y cartón)",
+      "location": {
+        "latitude": 28.47575,
+        "longitude": -16.246727,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-07"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 380,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-08 El Toscal (Vidrio)",
+      "location": {
+        "latitude": 28.47575,
+        "longitude": -16.246711,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-08"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 3000,
+      "dailyDemandLitersPerDay": 250,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-09 Vistabella (Resto)",
+      "location": {
+        "latitude": 28.474536,
+        "longitude": -16.278045,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-09"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 610,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-10 El Toscal (Orgánico)",
+      "location": {
+        "latitude": 28.474071,
+        "longitude": -16.251816,
+        "postalAddress": "El Toscal, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-10"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 420,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-11 Vistabella (Papel y cartón)",
+      "location": {
+        "latitude": 28.471573,
+        "longitude": -16.274713,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-11"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 370,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-12 Vistabella (Envases)",
+      "location": {
+        "latitude": 28.472356,
+        "longitude": -16.271086,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-12"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 370,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-13 García Escámez (Resto)",
+      "location": {
+        "latitude": 28.469604,
+        "longitude": -16.279624,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-13"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 630,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-14 García Escámez (Envases)",
+      "location": {
+        "latitude": 28.469604,
+        "longitude": -16.279608,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-14"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 460,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-15 García Escámez (Papel y cartón)",
+      "location": {
+        "latitude": 28.469604,
+        "longitude": -16.279593,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-15"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 300,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-16 García Escámez (Vidrio)",
+      "location": {
+        "latitude": 28.469604,
+        "longitude": -16.279578,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-16"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 3000,
+      "dailyDemandLitersPerDay": 200,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-17 Los Hoteles (Resto)",
+      "location": {
+        "latitude": 28.469713,
+        "longitude": -16.257671,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-17"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 930,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-18 Centro (Resto)",
+      "location": {
+        "latitude": 28.470053,
+        "longitude": -16.249172,
+        "postalAddress": "Centro, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-18"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1870,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-19 Vistabella (Papel y cartón)",
+      "location": {
+        "latitude": 28.46867,
+        "longitude": -16.276748,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-19"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 300,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-20 Vistabella (Resto)",
+      "location": {
+        "latitude": 28.468563,
+        "longitude": -16.273011,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-20"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 590,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-21 Duggi (Resto)",
+      "location": {
+        "latitude": 28.469282,
+        "longitude": -16.252368,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-21"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1190,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-22 García Escámez (Orgánico)",
+      "location": {
+        "latitude": 28.467968,
+        "longitude": -16.283866,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-22"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 400,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-23 Los Hoteles (Resto)",
+      "location": {
+        "latitude": 28.467678,
+        "longitude": -16.263025,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-23"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 420,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-24 Los Hoteles (Envases)",
+      "location": {
+        "latitude": 28.467678,
+        "longitude": -16.26301,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-24"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 700,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-25 Los Hoteles (Papel y cartón)",
+      "location": {
+        "latitude": 28.467678,
+        "longitude": -16.262995,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-25"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 420,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-26 Los Hoteles (Vidrio)",
+      "location": {
+        "latitude": 28.467678,
+        "longitude": -16.262979,
+        "postalAddress": "Los Hoteles, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-26"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 2500,
+      "dailyDemandLitersPerDay": 200,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-27 Vistabella (Orgánico)",
+      "location": {
+        "latitude": 28.467031,
+        "longitude": -16.267498,
+        "postalAddress": "Vistabella, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-27"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 280,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-28 García Escámez (Envases)",
+      "location": {
+        "latitude": 28.464196,
+        "longitude": -16.28083,
+        "postalAddress": "García Escámez, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-28"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 550,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-29 Duggi (Vidrio)",
+      "location": {
+        "latitude": 28.463432,
+        "longitude": -16.255153,
+        "postalAddress": "Duggi, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-29"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 2500,
+      "dailyDemandLitersPerDay": 150,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-30 Cabo Llanos (Resto)",
+      "location": {
+        "latitude": 28.461034,
+        "longitude": -16.260284,
+        "postalAddress": "Cabo Llanos, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-30"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 540,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-31 Tío Pino (Resto)",
+      "location": {
+        "latitude": 28.459855,
+        "longitude": -16.273374,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-31"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 510,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-32 Buenos Aires (Envases)",
+      "location": {
+        "latitude": 28.460023,
+        "longitude": -16.265524,
+        "postalAddress": "Buenos Aires, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-32"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 520,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-33 Ofra (Resto)",
+      "location": {
+        "latitude": 28.458605,
+        "longitude": -16.286311,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-33"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 500,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-34 Somosierra (Vidrio)",
+      "location": {
+        "latitude": 28.458532,
+        "longitude": -16.270341,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-34"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 2500,
+      "dailyDemandLitersPerDay": 180,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-35 Tío Pino (Resto)",
+      "location": {
+        "latitude": 28.45702,
+        "longitude": -16.280363,
+        "postalAddress": "Tío Pino, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-35"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 950,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-36 Somosierra (Resto)",
+      "location": {
+        "latitude": 28.456556,
+        "longitude": -16.26791,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-36"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1130,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-37 Ofra (Resto)",
+      "location": {
+        "latitude": 28.452693,
+        "longitude": -16.287289,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-37"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 890,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-38 Somosierra (Vidrio)",
+      "location": {
+        "latitude": 28.45267,
+        "longitude": -16.272009,
+        "postalAddress": "Somosierra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-38"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 2500,
+      "dailyDemandLitersPerDay": 210,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-39 Ofra (Resto)",
+      "location": {
+        "latitude": 28.451961,
+        "longitude": -16.281592,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-39"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 430,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-40 Tíncer (Resto)",
+      "location": {
+        "latitude": 28.450651,
+        "longitude": -16.289069,
+        "postalAddress": "Tíncer, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-40"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1770,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-41 Ofra (Orgánico)",
+      "location": {
+        "latitude": 28.449893,
+        "longitude": -16.284112,
+        "postalAddress": "Ofra, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-41"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 260,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-42 El Sobradillo (Resto)",
+      "location": {
+        "latitude": 28.437968,
+        "longitude": -16.296353,
+        "postalAddress": "El Sobradillo, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-42"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1910,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-43 Santa María del Mar (Envases)",
+      "location": {
+        "latitude": 28.424759,
+        "longitude": -16.308409,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-43"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 800,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-44 Santa María del Mar (Resto)",
+      "location": {
+        "latitude": 28.424306,
+        "longitude": -16.304263,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-44"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 3200,
+      "dailyDemandLitersPerDay": 1220,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-45 Añaza (Envases)",
+      "location": {
+        "latitude": 28.42433,
+        "longitude": -16.294715,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-45"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 510,
+      "serviceZone": "NEIGHBORHOOD"
+    },
+    {
+      "name": "Test1-46 Añaza (Resto)",
+      "location": {
+        "latitude": 28.420225,
+        "longitude": -16.302866,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-46"
+      },
+      "wasteType": "RESIDUAL",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 1430,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-47 Añaza (Envases)",
+      "location": {
+        "latitude": 28.420225,
+        "longitude": -16.302851,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-47"
+      },
+      "wasteType": "PACKAGING",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 470,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-48 Añaza (Papel y cartón)",
+      "location": {
+        "latitude": 28.420225,
+        "longitude": -16.302835,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-48"
+      },
+      "wasteType": "PAPER_CARDBOARD",
+      "capacityLiters": 2400,
+      "dailyDemandLitersPerDay": 260,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-49 Añaza (Vidrio)",
+      "location": {
+        "latitude": 28.420225,
+        "longitude": -16.30282,
+        "postalAddress": "Añaza, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-49"
+      },
+      "wasteType": "GLASS",
+      "capacityLiters": 2500,
+      "dailyDemandLitersPerDay": 250,
+      "serviceZone": "DISTRICT"
+    },
+    {
+      "name": "Test1-50 Santa María del Mar (Orgánico)",
+      "location": {
+        "latitude": 28.415704,
+        "longitude": -16.308176,
+        "postalAddress": "Santa María del Mar, Santa Cruz de Tenerife",
+        "gisReference": "TEST1-50"
+      },
+      "wasteType": "ORGANIC",
+      "capacityLiters": 1100,
+      "dailyDemandLitersPerDay": 330,
+      "serviceZone": "NEIGHBORHOOD"
+    }
+  ]
+}

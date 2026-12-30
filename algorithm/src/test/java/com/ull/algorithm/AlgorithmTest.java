@@ -13,8 +13,11 @@ import com.ull.domain.entity.FacilityWithVehicles;
 import com.ull.domain.entity.Vehicle;
 import com.ull.domain.enumerate.StopType;
 import com.ull.domain.enumerate.WasteType;
+import com.ull.domain.valueobject.algorithm.GreedyWeights;
+import com.ull.domain.valueobject.algorithm.MaxDailyDistanceKilometers;
 import com.ull.domain.valueobject.cost.MaximumBudget;
 import com.ull.domain.valueobject.location.Location;
+import java.time.LocalTime;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,6 +45,19 @@ class AlgorithmTest {
   private static final int PLAN_DAY_TWO = 2;
   private static final int PLAN_DAY_THREE = 3;
   private static final double MIN_TOTAL_DISTANCE_METERS = 0.0;
+  private static final int AVERAGE_PICKUP_MINUTES = 15;
+  private static final int AVERAGE_TRANSFER_MINUTES = 5;
+  private static final int START_HOUR = 6;
+  private static final int START_MINUTE = 0;
+  private static final double BUDGET_AMOUNT = 5000.0;
+  private static final String BUDGET_CURRENCY = "EUR";
+  private static final long UNLOADS_FOR_THREE_LOADS = 3;
+  /** Round trip to the closest container is about 2.8 km, the next one does not fit. */
+  private static final double SHORT_LIMIT_KILOMETERS = 3.0;
+  /** Enough for the whole loop through the three test containers. */
+  private static final double LONG_LIMIT_KILOMETERS = 10.0;
+  /** Shorter than the round trip to any test container. */
+  private static final double TINY_LIMIT_KILOMETERS = 1.0;
 
   /**
    * Creates a location for algorithm tests.
@@ -493,29 +509,124 @@ class AlgorithmTest {
   }
 
   /**
-   * Tests that facility visits are limited to two per vehicle.
+   * Creates a one-day problem with one facility, one vehicle and the given containers.
+   *
+   * @param vehicle vehicle assigned to the facility.
+   * @param maxDailyDistance maximum daily distance, or null for no limit.
+   * @param containers containers to collect.
+   * @return planning problem.
+   */
+  private DeliveryPlanningProblem oneDayProblem(
+      Vehicle vehicle,
+      MaxDailyDistanceKilometers maxDailyDistance,
+      Container... containers) {
+    FacilityWithVehicles facilityWithVehicles =
+        new FacilityWithVehicles(facility(FACILITY_1_ID), List.of(vehicle));
+    return new DeliveryPlanningProblem(
+        AVERAGE_PICKUP_MINUTES,
+        PLAN_DAY_ONE,
+        List.of(facilityWithVehicles),
+        List.of(containers),
+        new MaximumBudget(BUDGET_AMOUNT, BUDGET_CURRENCY),
+        LocalTime.of(START_HOUR, START_MINUTE),
+        AVERAGE_TRANSFER_MINUTES,
+        GreedyWeights.defaultWeights(),
+        maxDailyDistance);
+  }
+
+  /**
+   * Counts the stops of the given type in a daily plan.
+   *
+   * @param plan daily plan.
+   * @param type stop type.
+   * @return number of stops of that type.
+   */
+  private long countStops(DailyPlan plan, StopType type) {
+    return plan.getStops().stream().filter(stop -> stop.getType() == type).count();
+  }
+
+  /**
+   * Returns the type of the last stop of a daily plan.
+   *
+   * @param plan daily plan.
+   * @return last stop type.
+   */
+  private StopType lastStopType(DailyPlan plan) {
+    List<DailyPlanStop> stops = plan.getStops();
+    return stops.get(stops.size() - 1).getType();
+  }
+
+  /**
+   * Tests that, without a daily distance limit, a vehicle unloads as many times as it needs and
+   * collects everything, ending the route at the facility.
    */
   @Test
-  void shouldLimitFacilityVisitsToTwoPerVehicle() {
-    Facility facility = facility(FACILITY_1_ID);
+  void shouldUnloadAsManyTimesAsNeededWhenDistanceIsNotLimited() {
     Vehicle vehicle = vehicle(VEHICLE_1_ID, COLLECTION_TRUCK_TYPE, 1000.0, 50.0);
-    Container firstContainer = container(CONTAINER_1_ID, 28.465, -16.263, 500.0, 40.0);
-    Container secondContainer = container(CONTAINER_2_ID, 28.462, -16.264, 500.0, 40.0);
-    Container thirdContainer = container(CONTAINER_3_ID, 28.460, -16.260, 500.0, 40.0);
-    FacilityWithVehicles facilityWithVehicles = new FacilityWithVehicles(facility, List.of(vehicle));
-    DeliveryPlanningProblem problem = new DeliveryPlanningProblem(
-        15,
-        1,
-        List.of(facilityWithVehicles),
-        List.of(firstContainer, secondContainer, thirdContainer),
-        new MaximumBudget(5000.0, "EUR"));
-    DeliveryPlanningSolution solution = new Algorithm(problem).run();
-    assertEquals(1, solution.getDailyPlans().size());
-    long facilityStopCount = solution.getDailyPlans().get(0).getStops().stream()
-        .filter(s -> s.getType() == StopType.FACILITY)
-        .count();
-    assertEquals(2, facilityStopCount);
-    assertTrue(solution.getTotalCollectedLiters() <= 120.0 + DELTA);
+    DeliveryPlanningSolution solution = new Algorithm(oneDayProblem(
+        vehicle,
+        null,
+        container(CONTAINER_1_ID, 28.465, -16.263, 500.0, 40.0),
+        container(CONTAINER_2_ID, 28.462, -16.264, 500.0, 40.0),
+        container(CONTAINER_3_ID, 28.460, -16.260, 500.0, 40.0))).run();
+    DailyPlan plan = solution.getDailyPlans().get(0);
+    assertEquals(120.0, solution.getTotalCollectedLiters(), DELTA);
+    assertEquals(UNLOADS_FOR_THREE_LOADS, countStops(plan, StopType.FACILITY));
+    assertEquals(StopType.FACILITY, lastStopType(plan));
+  }
+
+  /**
+   * Tests that a vehicle never drives more than the maximum daily distance, counting the way back,
+   * and that its route ends at the facility.
+   */
+  @Test
+  void shouldNotExceedTheMaximumDailyDistance() {
+    MaxDailyDistanceKilometers limit = new MaxDailyDistanceKilometers(SHORT_LIMIT_KILOMETERS);
+    Vehicle vehicle = vehicle(VEHICLE_1_ID, COLLECTION_TRUCK_TYPE);
+    DeliveryPlanningSolution solution = new Algorithm(oneDayProblem(
+        vehicle,
+        limit,
+        container(CONTAINER_1_ID, 28.465, -16.263),
+        container(CONTAINER_2_ID, 28.462, -16.264),
+        container(CONTAINER_3_ID, 28.460, -16.260))).run();
+    DailyPlan plan = solution.getDailyPlans().get(0);
+    assertTrue(plan.getTotalDistanceMeters() <= limit.getMeters() + DELTA);
+    assertEquals(1, countStops(plan, StopType.CONTAINER));
+    assertEquals(CONTAINER_1_ID, firstContainerStopId(plan));
+    assertEquals(StopType.FACILITY, lastStopType(plan));
+  }
+
+  /**
+   * Tests that the same containers are all collected when the limit allows the whole route.
+   */
+  @Test
+  void shouldCollectEveryContainerWhenTheLimitAllowsIt() {
+    MaxDailyDistanceKilometers limit = new MaxDailyDistanceKilometers(LONG_LIMIT_KILOMETERS);
+    DeliveryPlanningSolution solution = new Algorithm(oneDayProblem(
+        vehicle(VEHICLE_1_ID, COLLECTION_TRUCK_TYPE),
+        limit,
+        container(CONTAINER_1_ID, 28.465, -16.263),
+        container(CONTAINER_2_ID, 28.462, -16.264),
+        container(CONTAINER_3_ID, 28.460, -16.260))).run();
+    DailyPlan plan = solution.getDailyPlans().get(0);
+    assertEquals(3, countStops(plan, StopType.CONTAINER));
+    assertEquals(1, countStops(plan, StopType.FACILITY));
+    assertTrue(plan.getTotalDistanceMeters() <= limit.getMeters() + DELTA);
+  }
+
+  /**
+   * Tests that a vehicle stays at its facility when no container fits in the daily distance.
+   */
+  @Test
+  void shouldStayAtTheFacilityWhenNoContainerFitsTheDailyDistance() {
+    DeliveryPlanningSolution solution = new Algorithm(oneDayProblem(
+        vehicle(VEHICLE_1_ID, COLLECTION_TRUCK_TYPE),
+        new MaxDailyDistanceKilometers(TINY_LIMIT_KILOMETERS),
+        container(CONTAINER_1_ID, 28.465, -16.263))).run();
+    DailyPlan plan = solution.getDailyPlans().get(0);
+    assertTrue(plan.getStops().isEmpty());
+    assertEquals(0.0, plan.getTotalDistanceMeters(), DELTA);
+    assertEquals(0.0, solution.getTotalCollectedLiters(), DELTA);
   }
 
   /**

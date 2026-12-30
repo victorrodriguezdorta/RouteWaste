@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://routewaste.local/contract/v1/demand-request.schema.json",
+  "title": "Demand prediction request (demand contract version 1)",
+  "description": "Body of a demand.request message: the containers whose daily demand the worker predicts and how. Produced by RabbitMqDemandPredictionDispatcher (back-end) and read by routewaste_demand.adapter.json_codec (demand worker). Unknown properties are allowed.",
+  "type": "object",
+  "required": [
+    "radiusMeters",
+    "containers"
+  ],
+  "properties": {
+    "radiusMeters": {
+      "description": "Maximum distance a resident walks to a container. Cells farther than this from every container are not served by any.",
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "cellSubdivisions": {
+      "description": "Samples per side of every grid cell. 1 (default) assigns each cell, through its centre, to one container; n > 1 spreads the population of the cell over n x n points, so small radii and close containers share cells.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 1
+    },
+    "colocationToleranceMeters": {
+      "description": "Containers closer than this (whatever their waste type) are one site and share its demand by capacity. Default 5.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 5
+    },
+    "litersPerInhabitantPerDay": {
+      "description": "Litres of waste generated per inhabitant and day. For now every container is treated the same, as if nothing were recycled, so there is one rate for all the waste. Default 7.2.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 7.2
+    },
+    "containers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/container"
+      }
+    }
+  },
+  "$defs": {
+    "container": {
+      "type": "object",
+      "required": [
+        "id",
+        "capacityLiters",
+        "latitude",
+        "longitude"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "wasteType": {
+          "description": "Informative only: it does not change the prediction, the worker echoes it so the map can filter by it.",
+          "enum": [
+            "ORGANIC",
+            "PACKAGING",
+            "PAPER_CARDBOARD",
+            "GLASS",
+            "RESIDUAL",
+            null
+          ]
+        },
+        "capacityLiters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    }
+  }
+}
